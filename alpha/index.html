@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frontline Ascendant · Private alpha</title>
+<style>body{background:#0c191c;color:#f1ebd6;font:18px/1.55 system-ui;margin:0;min-height:100svh;display:grid;place-items:center}main{max-width:32rem;padding:2rem}h1{font:clamp(2rem,8vw,3.6rem) Georgia;margin:.4em 0}small,a{color:#edc685}small{letter-spacing:.18em}progress{width:100%;accent-color:#83dbc6}</style>
+<main><small>FRONTLINE / PRIVATE ALPHA</small><h1>Enter Warcamp</h1><p role="status">Checking your invitation…</p><progress></progress><p><a href="/play.html">Play the public version</a></p></main>
+<script type="module">
+const tag='cef7f8f00240c749',status=document.querySelector('[role=status]'),bar=document.querySelector('progress');
+const params=new URLSearchParams(location.hash.slice(1)),invite=params.get('invite');
+history.replaceState(null,'',location.pathname+location.search);
+const fail=text=>{status.textContent=text;bar.remove()};
+async function launch(){
+ if(!navigator.serviceWorker||!globalThis.caches||!globalThis.DecompressionStream)return fail('Use a current browser with site storage enabled.');
+ const cache=await caches.open('frontline-alpha-'+tag);
+ const game=new URL('play.html',location.href);
+ if(!await cache.match(game)){
+   if(!/^[0-9a-f]{64}$/.test(invite??''))return fail('Open the private link from your host to join this test.');
+   status.textContent='Preparing the game for this browser…';
+   const key=await crypto.subtle.importKey('raw',Uint8Array.from(invite.match(/../g),s=>parseInt(s,16)),'AES-GCM',false,['decrypt']);
+   const response=await fetch('./game-'+tag+'.bin');
+   if(!response.ok)throw Error();
+   const encrypted=new Uint8Array(await response.arrayBuffer());
+   let clear;
+   try{clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:encrypted.slice(0,12)},key,encrypted.slice(12))}
+   catch{return fail('This invitation does not unlock the current build. Ask your host for a new link.')}
+   const bundle=await new Response(new Blob([clear]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+   const types={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',webp:'image/webp',mp3:'audio/mpeg',zip:'application/zip',gz:'application/gzip'};
+   bar.max=Object.keys(bundle).length;bar.value=0;
+   for(const [name,value] of Object.entries(bundle)){
+     const data=Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+     await cache.put(new URL(name,location.href),new Response(data,{headers:{'Content-Type':types[name.split('.').pop()]??'application/octet-stream','Cache-Control':'no-store'}}));
+     bar.value++;
+   }
+ }
+ const reg=await navigator.serviceWorker.register('./sw.js?v='+tag,{scope:'./',updateViaCache:'none'});
+ await navigator.serviceWorker.ready;
+ for(let n=0;n<100&&!reg.active?.scriptURL.endsWith('?v='+tag);n++)await new Promise(r=>setTimeout(r,100));
+ if(!reg.active?.scriptURL.endsWith('?v='+tag))throw Error();
+ game.search=location.search;
+ if(/^[a-f0-9]{10}$/i.test(params.get('practice')??''))game.hash='practice='+params.get('practice');
+ location.replace(game);
+}
+launch().catch(()=>fail('Could not prepare this build. Check your connection and available browser storage, then reopen the invitation.'));
+</script></html>
