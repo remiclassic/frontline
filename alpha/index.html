@@ -3,7 +3,7 @@
 <style>body{background:#0c191c;color:#f1ebd6;font:18px/1.55 system-ui;margin:0;min-height:100svh;display:grid;place-items:center}main{max-width:32rem;padding:2rem}h1{font:clamp(2rem,8vw,3.6rem) Georgia;margin:.4em 0}small,a{color:#edc685}small{letter-spacing:.18em}progress{width:100%;accent-color:#83dbc6}</style>
 <main><small>FRONTLINE / PRIVATE ALPHA</small><h1>Enter Warcamp</h1><p role="status">Checking your invitation…</p><progress></progress><p><a href="/play.html">Play the public version</a></p></main>
 <script type="module">
-const tag='cef7f8f00240c749',status=document.querySelector('[role=status]'),bar=document.querySelector('progress');
+const tag='6d0da6df38a5ccb8',status=document.querySelector('[role=status]'),bar=document.querySelector('progress');
 const params=new URLSearchParams(location.hash.slice(1)),invite=params.get('invite');
 history.replaceState(null,'',location.pathname+location.search);
 const fail=text=>{status.textContent=text;bar.remove()};
