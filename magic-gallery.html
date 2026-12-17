@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magic Effects · Frontline</title>
+<style>:root{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark}body{color:#f4e8d4;background:#111719;margin:0;font:16px system-ui,sans-serif}main{width:min(1152px,100% - 32px);margin:24px auto}header,nav,.playback{flex-wrap:wrap;align-items:center;gap:10px;display:flex}header{justify-content:space-between}h1{margin:0;font:36px Georgia,serif}a{color:#e8be82}button,select{font:inherit;color:inherit;background:#20282a;border:1px solid #665741;border-radius:5px;padding:8px 12px}button{cursor:pointer}button:hover,select:hover{border-color:#e0b773}button:disabled{opacity:.45;cursor:default}nav{margin:16px 0 10px}output{text-align:center;min-width:6em}label{color:#d8c7b0;font-size:14px}label select{max-width:min(58vw,19rem);margin-left:5px}canvas{border:1px solid #4d463c;border-radius:6px;width:100%;height:auto;display:block}.playback{margin-bottom:12px}.playback input{vertical-align:middle;accent-color:#e0b773;width:min(32vw,180px);margin-left:8px}.status{color:#bdc6c2;font-size:14px}</style>
+  <script type="module" crossorigin src="./assets/magicGallery-BbxwFTQW.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="modulepreload" crossorigin href="./assets/three-DWuRG0Br.js">
+  <link rel="modulepreload" crossorigin href="./assets/math-Br3PUZMo.js">
+  <link rel="modulepreload" crossorigin href="./assets/PowerArt-CTQehhMK.js">
+  <link rel="modulepreload" crossorigin href="./assets/MagicPackFX-CNR_vbRm.js">
+</head>
+<body>
+<main>
+<header><h1>Magic Effects</h1><a href="./play.html">Return to Frontline</a></header>
+<nav aria-label="Browse effects">
+  <label>Family <select id="family"><option value="">All effects</option></select></label>
+  <label>Preview <select id="effect"><option value="">Grid</option></select></label>
+  <button id="previous">Previous</button><output id="count"></output><button id="next">Next</button>
+</nav>
+<div class="playback" role="group" aria-label="Preview playback">
+  <button id="replay">Replay</button><button id="pause">Pause</button>
+  <label>Speed <select id="speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select></label>
+  <label>Lighting <select id="lighting"><option value="dusk">Dusk</option><option value="daylight">Daylight</option></select></label>
+  <label>Timeline <input id="timeline" type="range" min="0" max="1000" value="0"></label>
+</div>
+<canvas id="gallery" width="1152" height="756" role="img" aria-label="Animated previews of Hovl Studio effects adapted for Frontline"></canvas>
+<p id="status" class="status" role="status"></p>
+</main>
+</body>
+</html>
