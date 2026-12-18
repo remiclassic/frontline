@@ -27,13 +27,10 @@
       crossorigin
       href="./atlas/anton.woff2"
     />
-
-
-
-    <script type="module" crossorigin src="./assets/index-mFJM-bel.js"></script>
+    <script type="module" crossorigin src="./assets/index-DJI3exwU.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
     <link rel="modulepreload" crossorigin href="./assets/CreatureMovement-CZX7KxAs.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-CK3nZqHR.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-HG94mKlZ.css">
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -108,7 +105,8 @@
           </div>
           <h1>Small heroes.<br />Colossal war.</h1>
           <p>
-            Welcome, Captain. Lead your woodland squad into battle. Storm fortresses and bring down mechanical giants.
+            Welcome, Captain. Lead your woodland squad into battle. Storm
+            fortresses and bring down mechanical giants.
           </p>
           <div class="actions">
             <a class="gold" href="./play.html"
@@ -143,21 +141,30 @@
         <div class="frame"><img class="shot" loading="lazy" alt="" /></div>
       </section>
       <section id="world">
-        <div class="label">Battlefield atlas</div>
+        <div class="label">3D world map</div>
         <h2>A world worth fighting for.</h2>
-        <div class="split">
-          <div>
-            <div class="scene">
-              <img
-                loading="lazy"
-                src="./atlas/map.webp"
-                alt="Illustrated field guide, locations are symbolic"
-              />
-            </div>
-            <button class="outline" id="all">Explore all battlefields</button>
+        <div class="chart" id="chart">
+          <div class="chart-tools">
+            <button class="outline" id="all">All battlefields</button>
+            <button
+              class="gold"
+              id="expand"
+              aria-expanded="false"
+              aria-controls="map-frame"
+            >
+              Expand map
+            </button>
           </div>
-          <article aria-live="polite"></article>
+          <div class="viewport">
+            <iframe
+              id="map-frame"
+              title="Interactive 3D world map of Ascendant"
+              allow="gamepad"
+            ></iframe>
+            <div class="map-loading" role="status">Loading the world map…</div>
+          </div>
         </div>
+        <article aria-live="polite" hidden></article>
       </section>
       <section class="split" id="modes">
         <div>
@@ -283,6 +290,5 @@
       <h2 id="title"></h2>
       <div id="content"></div>
     </dialog>
-
   </body>
 </html>
