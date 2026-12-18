@@ -1,0 +1,3222 @@
+/* Account dossier · reference 13. Keep the signed-in save manager independent. */
+@layer account {
+  html body #cloud-panel[open]::backdrop {
+    background: #071528ae !important;
+  }
+  html body:has(#captain-select[open]) #cloud-panel[open]::backdrop {
+    background: transparent !important;
+  }
+  html body:has(#cloud-panel[open]) #captain-select[open].cs-new {
+    border: none !important;
+    box-shadow: none !important;
+    background:
+      linear-gradient(
+        90deg,
+        #0b1d32 0%,
+        #0b1d32fb 24%,
+        #0b1d32d9 43%,
+        #0b1d3280 100%
+      ),
+      url(./atlas/warcamp.webp) center / cover !important;
+    padding-inline: 4.55vw !important;
+  }
+  html body:has(#cloud-panel[open]) #captain-select[open].cs-new::before,
+  html body:has(#cloud-panel[open]) #captain-select[open].cs-new::after {
+    display: none !important;
+  }
+  html
+    body:has(#cloud-panel[open])
+    #captain-select[open].cs-new
+    :is(
+      .cs-brand,
+      .cs-rule,
+      #cs-title,
+      p,
+      footer,
+      footer small,
+      .cs-release,
+      .cs-account
+    ) {
+    color: #ffedce !important;
+  }
+  html body:has(#cloud-panel[open]) #captain-select[open].cs-new .cs-brand {
+    position: static !important;
+    height: auto !important;
+    margin-bottom: 4vh !important;
+  }
+  html body:has(#cloud-panel[open]) #captain-select[open].cs-new > section {
+    margin-block: auto !important;
+    transform: translateY(-1.4vh);
+  }
+  html body:has(#cloud-panel[open]) #captain-select[open].cs-new [data-create] {
+    width: 22.6vw !important;
+    max-width: 100%;
+    min-width: 240px;
+    background: #cc351d !important;
+    color: #fff0d0 !important;
+    clip-path: polygon(
+      3% 0,
+      91% 0,
+      100% 50%,
+      91% 100%,
+      0 100%,
+      0 12%
+    ) !important;
+    padding: 0.42em 0.65em !important;
+    min-height: 9.2vh;
+    font-size: 1.1em !important;
+  }
+  html
+    body:has(#cloud-panel[open])
+    #captain-select[open].cs-new
+    [data-create]
+    small {
+    color: #fff0d0 !important;
+  }
+  html
+    body:has(#cloud-panel[open])
+    #captain-select[open].cs-new
+    [data-create]
+    span:last-child {
+    display: none;
+  }
+  html body:has(#cloud-panel[open]) #captain-select[open].cs-new .cs-rule {
+    max-width: 23vw;
+  }
+  html body:has(#cloud-panel[open]) #captain-select[open].cs-new .cs-rule:before {
+    content: "///";
+    color: #e53920;
+    font: italic 900 1.2em sans-serif;
+  }
+  html body:has(#cloud-panel[open]) #captain-select[open].cs-new .cs-release {
+    border-top: 1px solid;
+    display: block;
+    width: 22.6vw;
+    padding-top: 0.7em;
+  }
+  html body #cloud-panel[open]:has(> section > input) {
+    --stock: #fae4c0;
+    font:
+      600 clamp(16px, 1.305vw, 24px)/1.23 "Segoe UI",
+      sans-serif !important;
+    width: min(36em, 94vw) !important;
+    max-width: 94vw !important;
+    max-height: 94dvh !important;
+    box-sizing: border-box;
+    position: fixed;
+    margin: auto;
+    padding: 1.5em 0.46em 4.36em !important;
+    isolation: isolate;
+    background: none !important;
+    box-shadow: none !important;
+    clip-path: none !important;
+    border: none !important;
+  }
+  html body #cloud-panel[open]:has(> section > input):before {
+    content: "";
+    position: absolute;
+    inset: 1.04em 0 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: auto;
+    background:
+      url(./print/account-ridge.webp) center bottom 0.42em/97.4% auto no-repeat,
+      url(./print/fibres.svg) repeat var(--stock) !important;
+    box-shadow:
+      inset 0 0 0 2px #d5b58a,
+      inset 0 0 0 0.39em #ffebc6,
+      inset 0 0 0 0.46em #caaa83 !important;
+    border: 0 !important;
+    clip-path: polygon(
+      1.3em 0,
+      calc(100% - 2.25em) 0,
+      100% 2em,
+      100% calc(100% - 1.3em),
+      calc(100% - 1.3em) 100%,
+      1.3em 100%,
+      0 calc(100% - 1.3em),
+      0 1.3em
+    ) !important;
+  }
+  html body #cloud-panel[open]:has(> section > input) > header:first-child {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 6.24em;
+    box-sizing: border-box;
+    padding: 0 1em 0 1.2em !important;
+    margin: 0 0 1.04em !important;
+    background: #10243d url(./print/account-scout.webp) 6% bottom/auto 124%
+      no-repeat !important;
+    border: none !important;
+    clip-path: polygon(
+      1.05em 0,
+      calc(100% - 1.94em) 0,
+      100% 1.8em,
+      100% 100%,
+      0 100%,
+      0 1.05em
+    );
+  }
+  html body #cloud-panel[open]:has(> section > input):after {
+    content: "";
+    position: absolute;
+    top: 1.04em;
+    right: 0;
+    width: 2.42em;
+    height: 2.7em;
+    background: url(./print/account-fold.webp) center/contain no-repeat;
+    pointer-events: none;
+  }
+  html body #cloud-panel[open]:has(> section > input) > header h2 {
+    background: none !important;
+    font:
+      400 2.45em/1 IronPoster,
+      sans-serif !important;
+    color: #ffedce !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.01em !important;
+  }
+  html body #cloud-panel[open]:has(> section > input) > header h2:before {
+    content: "///";
+    color: #e9391c;
+    margin-right: 0.2em;
+    font-style: italic;
+  }
+  html body #cloud-panel[open]:has(> section > input) > :is(p, section) {
+    margin: 0 1.38em !important;
+    color: #10243d !important;
+    font: inherit !important;
+  }
+  html body #cloud-panel[open]:has(> section > input) > p:empty {
+    display: none;
+  }
+  html body #cloud-panel[open]:has(> section > input) > p:not(:empty) {
+    padding: 0.3em 0 0.65em;
+    color: #932c1d !important;
+  }
+  html body #cloud-panel[open]:has(> section > input) > section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.62em 0.66em;
+    position: relative;
+  }
+  html
+    body
+    #cloud-panel[open]:has(> section > input)
+    > section:has(> input[autocomplete="email"] + button + button:last-child) {
+    @media (min-width: 641px) {
+      grid-template-columns: 46% 31% 1fr !important;
+    }
+  }
+  html
+    body
+    #cloud-panel[open]
+    > section:has(
+      > input[autocomplete="email"] + button + button:last-child
+    ):after {
+    content: "";
+    position: absolute;
+    right: -0.94em;
+    bottom: -0.4em;
+    width: 6.7em;
+    height: 6.7em;
+    background: url(./print/account-seal.webp) center/contain no-repeat;
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+  html
+    body
+    #cloud-panel[open]
+    > section:has(> input[autocomplete="email"] + button + button:last-child)
+    > button:last-child {
+    grid-column: 1;
+  }
+  html body #cloud-panel[open]:has(> section > input) > section > p {
+    grid-column: 1/-1;
+    font: inherit !important;
+    line-height: 1.24 !important;
+    color: #10243d !important;
+    margin: 0 0 0.16em !important;
+  }
+  html body #cloud-panel[open]:has(> section > input) :is(input, button) {
+    font:
+      500 1.02em/1.18 "Segoe UI",
+      sans-serif !important;
+    color: #ffefce !important;
+    background: #10243d !important;
+    box-sizing: border-box;
+    margin: 0 !important;
+    padding: 0.4em 0.62em !important;
+    min-height: max(44px, 2.56em) !important;
+    min-width: 0 !important;
+    border: 2px solid #10243d !important;
+    max-width: 100% !important;
+    border-radius: 0 !important;
+    clip-path: none !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+  }
+  html body #cloud-panel[open]:has(> section > input) header button {
+    border-color: #ffedce !important;
+    font-size: 0.95em !important;
+    min-height: max(44px, 2.35em) !important;
+    transform: translateY(0.33em);
+  }
+  html body #cloud-panel[open]:has(> section > input) section input {
+    background: transparent !important;
+    color: #10243d !important;
+    width: 100% !important;
+  }
+  html body #cloud-panel[open] section input::placeholder {
+    color: #524b42 !important;
+    opacity: 1;
+  }
+  html body #cloud-panel[open]:has(> section > input) button:hover {
+    background: #a12e18 !important;
+  }
+  @media (min-width: 1100px) {
+    html body #cloud-panel[open]:has(> section > input) {
+      left: 3.4vw;
+      top: -0.65em;
+    }
+    html body #cloud-panel[open]:has(> section > input) > header:first-child {
+      background:
+        linear-gradient(135deg, transparent 0.8em, #10243d 0.81em) left/50.1%
+          100% no-repeat,
+        linear-gradient(-135deg, transparent 1.35em, #10243d 1.36em) right/50.1%
+          100% no-repeat !important;
+      clip-path: none;
+    }
+    html
+      body
+      #cloud-panel[open]:has(> section > input)
+      > header:first-child:after {
+      content: "";
+      position: absolute;
+      left: 1%;
+      bottom: 0;
+      width: 84%;
+      height: 124%;
+      mask-image: linear-gradient(to right, black 96%, transparent);
+      background: url(./print/account-scout.webp) left bottom/100% 100%
+        no-repeat;
+      pointer-events: none;
+    }
+    html
+      body
+      #cloud-panel[open]:has(> section > input)
+      > header:first-child
+      > * {
+      position: relative;
+      z-index: 1;
+    }
+    html body #cloud-panel[open]:has(> section > input) > header h2 {
+      transform: translateY(-0.13em) scaleX(0.96);
+      transform-origin: left;
+    }
+    html body #cloud-panel[open]:has(> section > input) > header h2:before {
+      letter-spacing: -0.085em;
+      margin-right: 0.25em;
+    }
+    html
+      body
+      #cloud-panel[open]:has(> section > input)
+      > section
+      > p:first-child {
+      border-top: 1px solid #10243d;
+      padding-top: 0.7em;
+      margin-top: -0.78em !important;
+    }
+    html body:has(#cloud-panel[open]) #captain-select[open].cs-new #cs-title {
+      font-size: 4.35vw !important;
+    }
+    html body:has(#cloud-panel[open]) #captain-select[open].cs-new .cs-brand {
+      margin-bottom: 4vh !important;
+    }
+    html body:has(#cloud-panel[open]) #captain-select[open].cs-new .cs-account {
+      font:
+        400 1.4em IronPoster,
+        sans-serif !important;
+      text-decoration: none !important;
+      border-bottom: 5px solid #df371f !important;
+    }
+  }
+  @media (max-height: 560px), (max-width: 640px) {
+    html body #cloud-panel[open]:has(> section > input):before {
+      background-size: 0, auto !important;
+    }
+  }
+  @media (max-height: 560px), (max-width: 640px) {
+    html body #cloud-panel[open]:has(> section > input) {
+      padding-bottom: 1.2em !important;
+    }
+    html body #cloud-panel[open]:has(> section > input) > header:first-child {
+      height: 4.4em;
+      margin-bottom: 0.7em !important;
+      background-position: 34% bottom !important;
+    }
+    html body #cloud-panel[open]:has(> section > input) > header h2 {
+      font-size: 1.85em !important;
+    }
+    html body #cloud-panel[open]:has(> section > input) > section {
+      margin-inline: 0.6em !important;
+    }
+  }
+  @media (max-height: 460px), (max-width: 640px) {
+    html body #cloud-panel[open]:has(> section > input) {
+      background: var(--stock) !important;
+      padding-top: 0.46em !important;
+      clip-path: var(--ii-edge) !important;
+    }
+    html body #cloud-panel[open]:has(> section > input):after {
+      top: 0;
+    }
+    html body #cloud-panel[open]:has(> section > input):before {
+      display: none;
+    }
+  }
+  @media (max-width: 640px) {
+    html body #cloud-panel[open]:has(> section > input) > header h2 {
+      font-size: 1.52em !important;
+      background: #10243d !important;
+    }
+    html body #cloud-panel[open]:has(> section > input) > header:first-child {
+      padding-inline: 0.55em !important;
+    }
+    html body:has(#cloud-panel[open]) #captain-select[open].cs-new > section {
+      visibility: hidden;
+    }
+
+    html body #cloud-panel[open]:has(> section > input) > section {
+      grid-template-columns: 100% !important;
+    }
+    html body #cloud-panel[open] > section:has(> input):after {
+      display: none;
+    }
+    html body #cloud-panel[open]:has(> section > input) > header:first-child {
+      background-position: 23% bottom !important;
+      background-size: 88% auto !important;
+    }
+  }
+}
+
+/* Shared stock and woodblocks. Only applied by the game entry point. */
+html body {
+  --ii-ink: #10243d;
+  --ii-paper: #f5e5c5;
+  --ii-signal: #e43d24;
+  --ii-primary: #b72e19;
+  --ii-rule: #534d43;
+  --ii-muted: #514b42;
+  --ii-ok: #13594f;
+  --ii-focus: #116678;
+  --ii-disabled: #665e50;
+  --ii-stock: url(./print/fibres.svg) repeat #faebcd;
+  --ii-plate: url(./print/scout.webp);
+  --ii-edge: polygon(
+    0 12px,
+    12px 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    12px 100%,
+    0 calc(100% - 12px)
+  );
+  --ii-display: IronPoster, Field, sans-serif;
+  --ii-body: "Segoe UI", Arial, sans-serif;
+}
+#warcamp,
+#ui :is(#deploy, #modalBox[data-page="ops"], #modalBox[data-page="lists"]) {
+  --ii-plate: url(./print/camp.webp);
+}
+#ui #modalBox:is([data-page="frontierLodge"], [data-page="workshop"]),
+#warcamp
+  #wc-panel:is(
+    [data-page="armory"],
+    [data-page="shop"],
+    [data-page="tailor"],
+    [data-page="bench"]
+  ) {
+  --ii-plate: url(./print/forge.webp);
+}
+#ui
+  #modalBox:is(
+    [data-page="frostfall"],
+    [data-page="battle"],
+    [data-page="hunts"],
+    [data-page="training"],
+    [data-page="browse"],
+    [data-page="frontier"],
+    [data-page="iron"],
+    [data-page="mechBattles"],
+    [data-page="scen"]
+  ),
+#wc-panel:is(
+  [data-page="quick"],
+  [data-page="command"],
+  [data-page="training"]
+),
+#matchShop {
+  --ii-plate: url(./print/winter.webp);
+}
+#ui #modalBox[data-page="zombies"] {
+  --ii-plate: url(./print/night.webp);
+}
+html
+  body
+  :is(
+    #ui #modalBox:not([data-page="mech"], [data-page="field-emotes"]),
+    #warcamp #wc-panel:not([data-page="mechs"]),
+    #ui #pause > .box,
+    #cloud-panel,
+    #cs-delete,
+    #matchShop,
+    #locker,
+    #ui #mapOverlay aside,
+    #ui #deploy .panel,
+    #ui #scoreboard .sb,
+    #ui #results
+  ) {
+  --dim: #4a4943;
+  --text: var(--ii-ink);
+  --royal-text: var(--ii-ink);
+  --line: #10243d55;
+  --line2: #10243d99;
+  --gold: #8b301c;
+  --edge: #10243d88;
+  background: var(--ii-stock) !important;
+  color: var(--ii-ink) !important;
+  text-shadow: none !important;
+  border: 2px solid var(--ii-ink) !important;
+  box-shadow:
+    inset 0 0 0 3px #fff1ce,
+    inset 0 0 0 4px #10243d8c !important;
+  border-radius: 0 !important;
+  clip-path: var(--ii-edge);
+  scrollbar-color: #575448 #f7e8c7;
+  font-variant-numeric: tabular-nums;
+}
+html
+  body
+  :is(
+    #modalBox,
+    #wc-panel,
+    #locker,
+    #matchShop,
+    #cloud-panel,
+    #cs-delete,
+    #deploy .panel,
+    #pause .box,
+    #scoreboard .sb,
+    #results,
+    #mapOverlay aside
+  )
+  :is(button, input, select, textarea) {
+  font-variant-numeric: tabular-nums;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  border-radius: 2px !important;
+}
+html
+  body
+  :is(
+    #modalBox,
+    #wc-panel,
+    #locker,
+    #matchShop,
+    #cloud-panel,
+    #cs-delete,
+    #deploy .panel,
+    #pause .box,
+    #scoreboard .sb,
+    #results,
+    #mapOverlay aside
+  )
+  :is(
+    button,
+    input:not([type="range"], [type="color"], [type="checkbox"]),
+    select,
+    textarea
+  ) {
+  color: var(--ii-ink) !important;
+  background-color: #f9eaca !important;
+  border: 1px solid #293b4d !important;
+}
+html
+  body
+  :is(
+    #modalBox,
+    #wc-panel,
+    #locker,
+    #matchShop,
+    #cloud-panel,
+    #cs-delete,
+    #deploy .panel,
+    #pause .box,
+    #scoreboard .sb,
+    #results,
+    #mapOverlay aside
+  )
+  button:not(
+    [style*="background"],
+    .card-art,
+    .tg-pin,
+    .wc-marker,
+    .mc-card,
+    .lk-row,
+    .hnReward,
+    .mfPaint,
+    .wt-card,
+    .pc-captain,
+    .mb-card,
+    .bf-card,
+    .hunt-card
+  ) {
+  background-image: none !important;
+}
+html
+  body
+  :is(
+    #modalBox,
+    #wc-panel,
+    #locker,
+    #matchShop,
+    #cloud-panel,
+    #cs-delete,
+    #deploy .panel,
+    #pause .box,
+    #scoreboard .sb,
+    #results,
+    #mapOverlay aside
+  )
+  :is(button, p, li, td, label, section, article, div)
+  :is(b, small, i, strong, em, span):not(
+    .bl,
+    .lowkit,
+    .wc-marker,
+    .fc,
+    .f,
+    .e,
+    .emblem,
+    .lk-mark,
+    .mc-coin,
+    .ability-icon,
+    .emblem *
+  ) {
+  color: inherit !important;
+  text-shadow: none !important;
+}
+html
+  body
+  :is(
+    #modalBox,
+    #wc-panel,
+    #locker,
+    #matchShop,
+    #cloud-panel,
+    #cs-delete,
+    #deploy .panel,
+    #pause .box,
+    #scoreboard .sb,
+    #results,
+    #mapOverlay aside
+  )
+  :is(
+    p,
+    h3,
+    h4,
+    li,
+    label,
+    td,
+    dd,
+    dt,
+    .bdesc,
+    .prose,
+    .row,
+    .label,
+    .meta,
+    .sub,
+    .hint,
+    .desc,
+    .wc-note,
+    .wc-hint,
+    .ap-help,
+    .ap-fixed,
+    .kit-info,
+    .book-title,
+    .ap-head,
+    .wsLabel,
+    .bacts,
+    .lk-hint
+  ) {
+  color: var(--ii-ink) !important;
+  text-shadow: none !important;
+}
+html
+  body
+  :is(
+    #modalBox,
+    #wc-panel,
+    #locker,
+    #matchShop,
+    #cloud-panel,
+    #cs-delete,
+    #deploy .panel,
+    #pause .box,
+    #scoreboard .sb,
+    #results,
+    #mapOverlay aside
+  )
+  :is(input, textarea)::placeholder {
+  color: var(--ii-muted) !important;
+}
+html
+  body
+  :is(
+    #modalBox,
+    #wc-panel,
+    #locker,
+    #matchShop,
+    #cloud-panel,
+    #cs-delete,
+    #deploy .panel,
+    #pause .box,
+    #scoreboard .sb,
+    #results,
+    #mapOverlay aside
+  )
+  button:disabled {
+  opacity: 0.72 !important;
+  cursor: not-allowed;
+  filter: none !important;
+  border-style: dashed !important;
+}
+html
+  body
+  :is(
+    #modalBox,
+    #wc-panel,
+    #locker,
+    #matchShop,
+    #cloud-panel,
+    #cs-delete,
+    #deploy .panel,
+    #pause .box,
+    #scoreboard .sb,
+    #results,
+    #mapOverlay aside
+  )
+  :is(button, input, select, textarea):focus-visible {
+  outline: 3px solid #fff5d9 !important;
+  outline-offset: -4px !important;
+  box-shadow: inset 0 0 0 6px var(--ii-focus) !important;
+}
+html
+  body
+  :is(
+    #ui #modalBox,
+    #warcamp #wc-panel,
+    #ui #deploy,
+    #ui #pause,
+    #ui #results,
+    #ui #scoreboard,
+    #ui #mapOverlay,
+    #locker[open],
+    #matchShop[open],
+    #cloud-panel,
+    #cs-delete
+  )
+  :is(
+    .book-heading,
+    .dep-head,
+    .pc-head,
+    .nb-top,
+    .ws > header,
+    .tg-head,
+    .hnBrief > header,
+    .mfPanel > header,
+    .lk-banner,
+    header:first-child,
+    .sb h4,
+    .box > h2:first-child
+  ) {
+  background: var(--ii-plate) right 12% center/auto 100% no-repeat #10243d !important;
+  color: #ffefce !important;
+  box-shadow: none !important;
+  border-bottom: 2px solid var(--ii-ink) !important;
+  --dim: #f5e5c5;
+  --text: #ffefce;
+}
+html
+  body
+  :is(
+    #ui #modalBox,
+    #warcamp #wc-panel,
+    #ui #deploy,
+    #ui #pause,
+    #ui #results,
+    #ui #mapOverlay,
+    #locker[open],
+    #matchShop[open],
+    #cloud-panel,
+    #cs-delete
+  )
+  :is(.book-heading, .dep-head, .pc-head, .nb-top, .tg-head, header, .lk-banner)
+  :is(
+    h1,
+    h2,
+    h3,
+    .book-title,
+    .wc-kicker,
+    p,
+    small,
+    strong,
+    .sub,
+    .mode,
+    .hnKicker
+  ) {
+  color: #fff1d3 !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+  background-color: #10243df2;
+}
+html
+  body
+  :is(
+    #ui #modalBox,
+    #warcamp #wc-panel,
+    #ui #deploy,
+    #ui #pause,
+    #ui #results,
+    #ui #mapOverlay,
+    #locker[open],
+    #matchShop[open],
+    #cloud-panel,
+    #cs-delete
+  )
+  :is(
+    .ghost,
+    .btn,
+    .gold,
+    .wc-sources button,
+    header button,
+    .book-heading button,
+    .pc-head button,
+    .lk-close,
+    .lk-actions button,
+    .wsClose,
+    .nb-close,
+    .nb-button,
+    .mc-back,
+    .wt-play,
+    .pc-choices button,
+    .pc-go,
+    .tg-main,
+    .tg-pin,
+    .ap-pins button,
+    .ap-head button,
+    .wsEntry,
+    .mfLens button,
+    .acts button
+  ) {
+  background: #10243d !important;
+  color: #fff0d0 !important;
+  border: 1px solid #f5e5c5 !important;
+}
+html
+  body
+  :is(
+    #ui #modalBox,
+    #warcamp #wc-panel,
+    #ui #deploy,
+    #ui #pause,
+    #ui #results,
+    #ui #mapOverlay,
+    #locker[open],
+    #matchShop[open],
+    #cloud-panel,
+    #cs-delete
+  )
+  button:is(
+    .sel,
+    .on,
+    .selected,
+    .active,
+    .wsActive,
+    .current,
+    [aria-pressed="true"],
+    [aria-selected="true"],
+    .gold,
+    .primary,
+    .danger,
+    .deploy-btn,
+    .lk-gold,
+    .wsGold,
+    .mc-buy,
+    .pc-go,
+    .wt-play,
+    .nb-primary,
+    .tg-main,
+    .march-play
+  ):not(:disabled) {
+  background: #b72e19 !important;
+  color: #fff4db !important;
+  border-color: #8a2419 !important;
+  box-shadow: inset 4px 0 #ffcf89 !important;
+}
+html
+  body
+  :is(
+    #ui #modalBox,
+    #warcamp #wc-panel,
+    #ui #deploy,
+    #ui #pause,
+    #ui #results,
+    #ui #mapOverlay,
+    #locker[open],
+    #matchShop[open],
+    #cloud-panel,
+    #cs-delete
+  )
+  button:is(.equipped, .lk-equipped, .met, [aria-current="true"]) {
+  background: #125b4e !important;
+  color: white !important;
+}
+@media (hover: hover) {
+  html
+    body
+    :is(
+      #ui #modalBox,
+      #warcamp #wc-panel,
+      #locker[open],
+      #matchShop[open],
+      #ui #deploy,
+      #ui #pause,
+      #cloud-panel
+    )
+    button:enabled:hover {
+    outline: 2px solid #b32c16;
+    outline-offset: -3px;
+    filter: brightness(0.96);
+  }
+}
+html
+  body
+  :is(
+    #modalBox,
+    #wc-panel,
+    #locker,
+    #matchShop,
+    #ui #menu,
+    #deploy,
+    #results,
+    #pause
+  )
+  :is(.btn, .card, .mtile, button) {
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    outline-color 0.12s;
+}
+body.calm button {
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  body button {
+    transition: none !important;
+  }
+}
+/* Recruitment dossier */
+html body #captain-select[open] {
+  background: url(./atlas/warcamp.webp) center 63% / cover no-repeat !important;
+  padding: 0 4vw !important;
+  border: 8px solid #f8e6c1;
+  box-shadow: inset 0 0 0 2px #10243d;
+  isolation: isolate;
+  align-items: center;
+  color: var(--ii-ink);
+}
+html body #captain-select[open]::before {
+  content: "";
+  position: absolute;
+  inset: 0 46% 0 0;
+  z-index: -1;
+  background:
+    url(./print/insignia.svg) 63% 74%/23% auto no-repeat,
+    url(./print/foothills.webp) left bottom/100% auto no-repeat,
+    var(--ii-stock);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    92% 25%,
+    94% 24%,
+    87% 42%,
+    89% 41%,
+    80% 62%,
+    82% 61%,
+    72% 100%,
+    0 100%
+  );
+}
+html body #captain-select[open]:after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 19%;
+  z-index: -1;
+  background: url(./print/scout.webp) right center/auto 100% no-repeat #10243d;
+  border-bottom: 4px double var(--ii-paper);
+}
+html body #captain-select[open] .cs-brand {
+  position: absolute;
+  top: 0;
+  height: 19%;
+  font-size: clamp(20px, 3vw, 45px);
+  color: var(--ii-paper);
+}
+html body #captain-select[open] > section {
+  width: min(36vw, 36em);
+  margin-block: 22vh 15vh;
+}
+html
+  body
+  #captain-select[open]
+  :is(.cs-rule, #cs-title, p, footer, footer small, .cs-release, .cs-account) {
+  color: var(--ii-ink) !important;
+  text-shadow: none;
+}
+html body #captain-select[open] #cs-title {
+  font-size: clamp(34px, 4.3vw, 80px) !important;
+}
+html body #captain-select[open] .cs-account {
+  background: transparent !important;
+  text-decoration: underline 2px #b72e19;
+  text-underline-offset: 4px;
+}
+html body #captain-select[open] .cs-list button[data-create] {
+  background: #b72e19 !important;
+  color: #fff0ce !important;
+  padding-inline: 1em 2em;
+}
+html body #captain-select[open] .cs-list button[data-create] * {
+  color: inherit !important;
+}
+@media (max-height: 620px), (max-width: 820px) {
+  html body #captain-select[open]::before {
+    right: 27%;
+    background: var(--ii-stock);
+  }
+  html body #captain-select[open] > section {
+    width: 52vw;
+    margin-block: 21vh 2vh;
+    font-size: 14px;
+  }
+  html body #captain-select[open] #cs-title {
+    font-size: clamp(24px, 4vw, 38px) !important;
+    margin: 0.14em 0;
+  }
+  html body #captain-select[open] p {
+    margin: 4px 0 8px;
+  }
+  html body #captain-select[open] .cs-brand {
+    font-size: 22px;
+  }
+}
+html body #ui #menu .logo {
+  background: var(--ii-plate) right center/auto 100% no-repeat var(--ii-ink);
+  padding: 8px 14px;
+  clip-path: var(--ii-edge);
+}
+html body #ui #menu .mtile {
+  border: 2px solid #152947 !important;
+  background: var(--ii-stock) !important;
+  color: var(--ii-ink) !important;
+}
+html body #ui #menu .mtile :is(i, b, svg) {
+  background: none !important;
+  color: inherit !important;
+}
+html body #ui #menu .mtile:hover {
+  background: #125b4e !important;
+  color: white !important;
+}
+html body #ui #menu .mtile svg {
+  filter: brightness(0.12) sepia(0.5) hue-rotate(160deg) !important;
+}
+html body #ui #menu .mtile:hover svg {
+  filter: brightness(3) !important;
+}
+html
+  body
+  :is(#ui #modalBox, #cloud-panel, #cs-delete)
+  :is(.book-heading, header)
+  h2 {
+  font-size: clamp(21px, 2.2vw, 37px);
+}
+html body #ui #modalBox[data-page="abilities"] {
+  width: min(97vw, 1510px);
+}
+html body #ui .ability-picker .ap-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+}
+html
+  body
+  :is(#ui, #warcamp)
+  .ability-picker
+  .ap-options
+  svg.ap-preview[data-print] {
+  background: transparent !important;
+  filter: none !important;
+  box-shadow: none !important;
+  display: block;
+  width: 100%;
+  height: clamp(40px, 8vh, 84px);
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+html body #ui #modalBox .ability-picker .ap-options button {
+  background: transparent !important;
+  color: var(--ii-ink) !important;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 3px;
+  opacity: 1 !important;
+  line-height: 1.2;
+}
+html
+  body
+  #ui
+  #modalBox
+  .ability-picker
+  .ap-options
+  button[aria-pressed="true"] {
+  outline: 3px double #a32d18;
+  outline-offset: -4px;
+}
+html
+  body
+  #ui
+  #modalBox
+  .ability-picker
+  .ap-options
+  button
+  :is(.ap-locked, .ap-trigger strong) {
+  color: #9b2318 !important;
+}
+html body #ui #modalBox .ability-picker .ap-options .ap-title {
+  font:
+    700 20px Field,
+    sans-serif;
+  text-transform: uppercase;
+}
+html body #ui #modalBox .ability-picker .ap-options button .ap-title b {
+  background: #a82e17;
+  color: white !important;
+}
+
+/* Station ledgers and card stock */
+html body #captain-select[open] {
+  background-position: left 63% !important;
+  background-size: auto 125% !important;
+  background-color: #10243d !important;
+}
+@media (min-aspect-ratio: 17/10) {
+  html body #captain-select[open] {
+    background-size: 110% auto !important;
+  }
+}
+html body #captain-select[open]::before {
+  background-position:
+    63% 82%,
+    left bottom,
+    center;
+}
+html
+  body
+  :is(
+    #ui #modalBox,
+    #ui #pause,
+    #ui #results,
+    #ui #deploy,
+    #ui #scoreboard,
+    #ui #mapOverlay,
+    #locker[open],
+    #matchShop[open],
+    #warcamp #wc-panel
+  )
+  :is(
+    .ap-fixed,
+    .ap-help,
+    .rack-open,
+    .statgrid,
+    .stat,
+    .medal,
+    .medals,
+    .xp,
+    .card,
+    .classMove,
+    .ws,
+    .wsStatus,
+    .wsBody,
+    .wsFilters,
+    .wsBook,
+    .wsList,
+    .wsDetail,
+    .wsHero,
+    .wsMats,
+    .wsMat,
+    .wsBottom,
+    .lk-body,
+    .lk-main,
+    .lk-level,
+    .lk-tabs,
+    .lk-left,
+    .lk-right,
+    .lk-scroll,
+    .lk-hero,
+    .lk-hint,
+    .lk-bulk,
+    .lk-stat,
+    .lk-actions,
+    .lk-sections,
+    .lk-filters,
+    .lk-toolbar,
+    .lk-resources,
+    .mc-layout,
+    .mc-info,
+    .mc-families,
+    .mc-shelf,
+    .mc-detail,
+    .mc-display,
+    .mc-note,
+    .mc-tier,
+    .hnBrief,
+    .hnLevels,
+    .hnTrials,
+    .hnPrep,
+    .hnTactics,
+    .nb-content,
+    .nb-entry,
+    .nb-book,
+    .tg-list,
+    .tg-panel,
+    .tg-launch,
+    .fj-body,
+    .fj-controls,
+    .fj-reader,
+    .fj-index,
+    .fj-chapters,
+    .fj-copy,
+    .fj-list,
+    .pc-camp,
+    .pc-tabs,
+    .pc-body,
+    .pc-orders,
+    .pc-route,
+    .pc-objective,
+    .pc-captain,
+    .pc-index,
+    .wc-grid,
+    .wc-works,
+    .wc-index,
+    .wc-destination,
+    .wc-note,
+    .wc-resources,
+    .wc-tally,
+    .wc-prose,
+    .wc-friends,
+    .wc-find-tabs,
+    .wc-scroll,
+    .sb,
+    .rsb,
+    .sb table,
+    table tbody tr,
+    td
+  ) {
+  background-color: transparent !important;
+  background-image: none !important;
+  color: var(--ii-ink) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  border-color: #10243d70 !important;
+}
+html
+  body
+  :is(#ui #modalBox, #wc-panel, #locker, #matchShop, #ui #results)
+  :is(.stat, .medal, .ap-fixed, .lk-hero, .wsHero, .wsMat, .wc-works) {
+  border: 1px solid #10243d70;
+  border-radius: 2px;
+}
+html body #ui #modalBox .ws .wsEntry[aria-pressed="true"],
+html body #locker[open] .lk-tabs button[aria-pressed="true"],
+html body #matchShop[open] .mc-card.selected {
+  background: #13594f !important;
+  color: white !important;
+}
+html body #ui #modalBox .ws .wsMat.short strong {
+  color: #9d2618 !important;
+}
+html body #ui #modalBox .ws .wsMat.met strong {
+  color: #075847 !important;
+}
+html body #ui #modalBox .ws .wsGold:disabled {
+  background: #c3b699 !important;
+  color: #382f28 !important;
+  opacity: 1 !important;
+}
+html body #ui #modalBox .hnBrief > header {
+  background: var(--ii-plate) right center/cover no-repeat #10243d !important;
+}
+html body #ui #modalBox .hnBrief .hnReward:not(.hnRoyal) {
+  background: #10243d !important;
+  color: #fff1d3 !important;
+}
+html body #ui #modalBox .hnBrief .hnRoyal {
+  background: #a02d1b !important;
+  color: #fff1d3 !important;
+}
+html body #ui #modalBox .hnBrief .hnLevels button[aria-pressed="true"] {
+  background: #d6e4b3 !important;
+  color: #10243d !important;
+  box-shadow: inset 0 0 0 2px #125347 !important;
+}
+html body #ui #modalBox .hnBrief footer {
+  background: transparent;
+  color: #10243d;
+  border-top: 1px solid;
+}
+html body #ui #modalBox .hnBrief footer button:last-child {
+  background: #b72e19 !important;
+  color: white !important;
+}
+html body #ui #modalBox .hnBrief :is(.hnKicker, .hnStory, .hnFinale) {
+  max-width: 56%;
+}
+html
+  body
+  #ui
+  #modalBox:is(
+    [data-page="settings"],
+    [data-page="about"],
+    [data-page="keys"]
+  ) {
+  background:
+    url(./print/foothills.webp) bottom center/100% auto no-repeat,
+    var(--ii-stock) !important;
+  padding-bottom: clamp(60px, 10vw, 170px);
+}
+html body #ui #modalBox[data-page="journal"] .fj-copy {
+  font-family: var(--ii-body);
+  line-height: 1.45;
+}
+html body #ui #modalBox[data-page="journal"] .fj-reader h2 {
+  color: #10243d !important;
+}
+html body #ui #modalBox[data-page="story"] .nb-banner {
+  background:
+    linear-gradient(90deg, #f7e7c7 5%, #f7e7c7e8 42%, transparent 84%),
+    var(--nb-image) center/cover;
+}
+html body #ui #modalBox .nb-banner > div,
+html body #ui #modalBox .nb-banner h2 {
+  color: #10243d !important;
+  text-shadow: none;
+}
+html body #ui #modalBox .nb-book .nb-entry:disabled {
+  opacity: 0.83 !important;
+}
+html body #ui #modalBox .nb-book .nb-entry:not(:disabled):hover {
+  border-color: #b72e19 !important;
+}
+html body :is(#ui #modalBox, #warcamp #wc-panel, #locker, #matchShop) .bar {
+  background: #10243d44 !important;
+}
+html body :is(#ui #modalBox, #warcamp #wc-panel) .bar > i {
+  background: #116958;
+}
+html body #warcamp #wc-panel :is(.wc-grid, header) svg {
+  filter: none;
+}
+html body #warcamp #wc-panel header {
+  --pad: inherit;
+  min-height: 5em;
+  padding-block: 0.65em;
+  margin-bottom: 0.7em;
+  clip-path: none;
+}
+html body #warcamp #wc-panel header #wc-title {
+  font-size: clamp(23px, 2vw, 39px);
+  line-height: 1.17;
+}
+html body #warcamp #wc-panel header .wc-kicker {
+  color: #f5e5c5 !important;
+}
+html body #warcamp #wc-panel > button,
+html body #warcamp #wc-panel .wc-grid button {
+  font-family: var(--ii-body);
+  font-size: 1em;
+  border-radius: 0 !important;
+  padding-block: 0.63em;
+}
+html body #warcamp #wc-panel .wc-grid button span {
+  font-weight: 700;
+}
+html body #warcamp #wc-panel .wc-grid button small {
+  font-weight: 500;
+}
+html
+  body
+  #warcamp
+  #wc-panel
+  :is(.wc-grid button, button[data-camp])
+  svg:not(.emblem) {
+  color: currentColor !important;
+  filter: none !important;
+}
+html
+  body
+  #warcamp
+  #wc-panel
+  :is(.wc-grid button, button[data-camp])
+  svg:not(.emblem)
+  use {
+  fill: currentColor;
+}
+html body #warcamp #wc-rail {
+  background: #10243d;
+  border: 2px solid var(--ii-paper);
+  box-shadow: none;
+}
+html body #warcamp #wc-rail button {
+  color: #f5e5c5;
+  background: transparent;
+  box-shadow: none;
+}
+html
+  body
+  #warcamp
+  #wc-rail
+  button:is(.on, [aria-current="true"], [aria-pressed="true"]) {
+  background: #b72e19 !important;
+}
+html body #warcamp #wc-panel .pc-camp .pc-scene {
+  box-shadow: none;
+  border: 2px solid #10243d;
+}
+html body #warcamp #wc-panel .pc-camp .pc-brief {
+  background: var(--ii-stock) !important;
+  color: #10243d !important;
+  text-shadow: none !important;
+  padding: 0.9em;
+}
+html body #warcamp #wc-panel .pc-camp .pc-brief :is(h3, small, p) {
+  text-shadow: none !important;
+  color: #10243d !important;
+}
+html body #warcamp #wc-panel .pc-camp .pc-brief h3 {
+  font-family: IronPoster, sans-serif;
+  font-weight: 400;
+}
+html body #warcamp #wc-panel .pc-camp .pc-tabs button {
+  font-family: Field, sans-serif;
+}
+html body #warcamp #wc-panel .pc-camp .pc-tabs button[aria-pressed="true"] {
+  clip-path: var(--arrow);
+}
+html body #warcamp #wc-panel .pc-camp .pc-index {
+  background: #10243d !important;
+}
+html body #warcamp #wc-panel .pc-camp .pc-choices button {
+  border-width: 0 0 1px !important;
+}
+html
+  body
+  #warcamp
+  #wc-panel
+  .pc-camp
+  .pc-choices
+  button:is(.on, [aria-pressed="true"]) {
+  background: #b72e19 !important;
+  color: white !important;
+}
+html body #warcamp #wc-panel .pc-camp .pc-orders button.pc-go {
+  background: #b72e19 !important;
+  color: white !important;
+}
+html body #warcamp #wc-panel .pc-camp .pc-orders {
+  border-left: 1px solid #10243d !important;
+}
+html body #warcamp #wc-panel[data-page="workshop"] button[data-camp] {
+  gap: 0.75em;
+}
+html body #warcamp #wc-panel[data-page="workshop"] button[data-camp]::before {
+  content: "";
+  display: block;
+  flex: 0 0 3.6em;
+  height: 2.4em;
+  background: var(--station-art) center/contain no-repeat;
+  mix-blend-mode: multiply;
+}
+html
+  body
+  #warcamp
+  #wc-panel[data-page="workshop"]
+  button[data-camp]:not(
+    [data-camp="blackwake"],
+    [data-camp="close"],
+    [data-camp="back"],
+    [data-camp="trailnotes:salvage"],
+    [data-camp="river"]
+  )
+  svg {
+  display: none;
+}
+html
+  body
+  #warcamp
+  #wc-panel[data-page="workshop"]
+  :is(
+    header button,
+    button.gold,
+    [data-camp="trailnotes:salvage"],
+    [data-camp="river"]
+  )::before {
+  display: none;
+}
+[data-camp="wake-atlas"] {
+  --station-art: url(./print/station-frontier.webp);
+}
+[data-camp="quay-first"] {
+  --station-art: url(./print/station-quay.webp);
+}
+[data-camp="locker:forge"] {
+  --station-art: url(./print/station-gear.webp);
+}
+[data-camp="locker:forge:skill"] {
+  --station-art: url(./print/station-tech.webp);
+}
+[data-camp="bench:smith"] {
+  --station-art: url(./print/station-smith.webp);
+}
+[data-camp="bench:tailor"] {
+  --station-art: url(./print/station-cloth.webp);
+}
+[data-camp="works:build"] {
+  --station-art: url(./print/station-build.webp);
+}
+[data-camp="works:craft"] {
+  --station-art: url(./print/station-craft.webp);
+}
+[data-camp="drill:engineer"] {
+  --station-art: url(./print/station-lesson.webp);
+}
+[data-camp="drill:logistics"] {
+  --station-art: url(./print/station-logistics.webp);
+}
+[data-camp="projects"] {
+  --station-art: url(./print/station-improve.webp);
+}
+@media (min-width: 1100px) {
+  html body #warcamp #wc-panel[data-page="workshop"] {
+    width: min(51vw, 740px);
+    --pad: 1em;
+  }
+  html body #warcamp #wc-panel[data-page="workshop"] button[data-camp] {
+    min-height: 3.4em;
+    padding-block: 0.38em;
+    margin-block: 0.32em;
+  }
+}
+@media (max-width: 960px) {
+  html body #warcamp #wc-panel header #wc-title {
+    font-size: 20px;
+  }
+  html body #warcamp #wc-panel header {
+    min-height: 3em;
+  }
+  html body #ui #modalBox .hnBrief :is(.hnKicker, .hnStory, .hnFinale) {
+    max-width: 100%;
+  }
+  html body #ui #modalBox[data-page="abilities"] .ap-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html
+    body
+    #ui
+    #modalBox:is(
+      [data-page="settings"],
+      [data-page="about"],
+      [data-page="keys"]
+    ) {
+    padding-bottom: 12px;
+    background: var(--ii-stock) !important;
+  }
+}
+/* Dynamic tactical plates. Keep semantic health bars, objective markers and cooldowns in the game palette. */
+html
+  body
+  :is(#ui #hud, #warcamp #wc-hud)
+  :is(
+    #vitals,
+    #squad .sm,
+    #weapon,
+    .tick-row,
+    #prompt,
+    #abilityBar .ability,
+    #train:not(:has(.parkour-panel)),
+    #wc-me,
+    #wc-world
+  ) {
+  background: rgb(
+    var(--plate-rgb, 16 36 61) / var(--plate-alpha, 1)
+  ) !important;
+  color: var(--plate-copy, #f5e5c5) !important;
+  border: 1px solid var(--plate-copy, #f5e5c5) !important;
+  --text: var(--plate-copy, #f5e5c5);
+  --dim: var(--plate-copy, #f5e5c5);
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+html body :is(#ui #hud, #warcamp #wc-hud) [data-stock="paper"] {
+  --plate-rgb: 245 229 197;
+  --plate-copy: #10243d;
+}
+html body :is(#ui #hud, #warcamp #wc-hud) [data-stock="ink"] {
+  --plate-rgb: 16 36 61;
+  --plate-copy: #f5e5c5;
+}
+html body #ui #hud #train:not(:has(.parkour-panel)) :is(h3, .dt, p, div, .cur),
+html
+  body
+  #ui
+  #hud
+  :is(
+    #squad .sm .n,
+    #weapon .nm,
+    #weapon .ammo,
+    #vitals:not(.low) .hpn,
+    #clsName
+  ),
+html
+  body
+  #warcamp
+  #wc-hud
+  :is(#wc-world, #wc-me)
+  :is(b, small, .wc-kicker, svg) {
+  color: var(--plate-copy, #f5e5c5) !important;
+  text-shadow: none !important;
+}
+html body #ui #hud #train:not(:has(.parkour-panel)) > h3 {
+  border-bottom-color: currentColor;
+}
+html body #ui #hud #train .step::before {
+  border-color: currentColor;
+}
+html body #ui #hud #train.brief:has(.step.cur) :is(.step:not(.cur), .dkeys) {
+  display: none;
+}
+html body #ui #hud #train.brief:has(.step.cur)::after {
+  content: attr(data-expand);
+  font:
+    700 12px Field,
+    sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+html body #ui #hud #train.brief:has(.step.cur) {
+  top: var(--safe);
+  width: clamp(210px, 19vw, 290px);
+  padding: 8px 11px;
+  clip-path: var(--ii-edge);
+}
+html body #ui #hud #train .step.cur {
+  font-size: 1.08em;
+}
+html body #ui #hud #train:not(:has(.parkour-panel)) kbd {
+  background: var(--ii-paper);
+  color: var(--ii-ink);
+  border: 1px solid;
+}
+html body #ui #hud #compass {
+  filter: none !important;
+}
+html body #ui #hud #crosshair {
+  filter: drop-shadow(1px 0 #061627) drop-shadow(-1px 0 #061627)
+    drop-shadow(0 1px #061627) drop-shadow(0 -1px #061627);
+}
+html body #ui #hud :is(.tick, .hpn, .ammo, #timer, #clsName) {
+  text-shadow: none !important;
+}
+html body:not(.touch) #ui #hud :is(#vitals, #weapon) {
+  padding-block: 4px;
+}
+html body:not(.touch) #ui #hud #squad .sm {
+  padding-block: 2px;
+}
+html body:not(.touch) #ui #hud .tick-row {
+  padding-block: 2px;
+  clip-path: var(--ii-edge);
+}
+html body #ui #hud #vitals .bar,
+html body #ui #hud #squad .hp {
+  background: #07182e !important;
+}
+html body #ui #hud #vitals.low {
+  --plate-rgb: 16 36 61;
+  --plate-copy: #f5e5c5;
+}
+html body #ui #hud #vitals.low .hpn {
+  color: #ff998d !important;
+}
+html body #ui #hud #fieldPortrait {
+  border-radius: 2px;
+  border: 1px solid currentColor;
+}
+html body #ui #downed {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  text-shadow: none;
+}
+html body #ui #downed :is(h2, p, #downCause, #downMsg) {
+  background: #10243d;
+  color: #f5e5c5;
+  clip-path: var(--cut);
+  padding: 0.16em 0.65em;
+  margin-block: 2px;
+}
+html body #ui #downed h2 {
+  font-size: clamp(22px, 2.45vw, 40px);
+  text-shadow: none;
+}
+html body #ui #downed h2::before {
+  content: "/// ";
+  color: #f34a2d;
+}
+html body #ui #spectate {
+  background: var(--ii-stock);
+  color: var(--ii-ink);
+  border: 2px solid;
+  box-shadow: none;
+  clip-path: var(--ii-edge);
+}
+html body #ui #spectate :is(.sp-top, .sp-sub, small) {
+  color: inherit;
+  text-shadow: none;
+}
+html body #ui #spectate #specName {
+  padding-inline: 10px;
+}
+html body #ui :is(#scoreboard, #results) .sb {
+  background: var(--ii-stock) !important;
+  color: var(--ii-ink) !important;
+  border: 1px solid var(--ii-ink) !important;
+}
+html body #ui :is(#scoreboard, #results) .sb h4 {
+  background: #10243d !important;
+  text-shadow: none;
+  margin: 0;
+  padding: 6px;
+}
+html body #ui :is(#scoreboard, #results) .sb :is(td, th) {
+  color: var(--ii-ink) !important;
+  border-bottom: 1px solid #10243d55 !important;
+  font-variant-numeric: tabular-nums;
+}
+html body #ui :is(#scoreboard, #results) .sb tr.me td {
+  background: #b72e19 !important;
+  color: #fff5d9 !important;
+  font-weight: 800;
+}
+html body #ui #results h1 {
+  color: #10243d !important;
+  text-shadow: none;
+  border-color: #10243d;
+  margin: 0;
+  font-size: clamp(33px, 6vh, 76px);
+}
+html body #ui #results .statgrid .stat {
+  color: #10243d !important;
+}
+html body #ui #results .statgrid .stat:first-child {
+  background: #145f55 !important;
+  color: white !important;
+}
+html body #ui #results .acts button.primary {
+  background: #b72e19 !important;
+}
+html body #ui #mapOverlay aside {
+  padding: 14px;
+}
+html body #ui #deploy .dep-head {
+  background-position: 41% center !important;
+}
+html body #ui #deploy .dep-head :is(h2, .dep-score, .mode) {
+  background-color: #10243de8 !important;
+}
+html body #ui #deploy .dep-head .dep-score {
+  padding-inline: 8px;
+}
+html body #ui #deploy .panel :is(.sq-row, .st, .classMove) {
+  color: var(--ii-ink) !important;
+}
+html body #ui #deploy .panel .card:is(.sel, .on) {
+  background: #a82e1b !important;
+  color: white !important;
+}
+html body #ui #deploy #deployBtn:not([disabled]) {
+  background: var(--ii-primary) !important;
+  color: white !important;
+}
+@media (max-height: 500px) {
+  html body #ui #results h1 {
+    font-size: 28px;
+  }
+  html body #ui #mapOverlay aside {
+    padding: 6px;
+  }
+}
+
+/* Trim at the top of the book is a woodblock. Keep labels off the engraved portion. */
+html body #ui #modalBox > .book-heading::before,
+html body #ui #modalBox .ws > header::before {
+  display: none !important;
+}
+html body #ui #modalBox > .book-heading .book-title {
+  background: none !important;
+  width: fit-content;
+  flex: 0 1 auto;
+}
+html body #ui #modalBox > .book-heading > .ghost {
+  margin-left: auto;
+}
+html body #ui #modalBox .ability-picker [role="status"],
+html body #ui #modalBox .ability-picker .ap-head strong,
+html body #locker[open] .lk-hero :is(h2, .lk-title),
+html body #ui #modalBox .hnTrials li div,
+html body #ui #modalBox .hnBrief .hnPrep,
+html body #ui #modalBox .hnBrief .hnPrep > *,
+html body #ui #modalBox .hnTactics > *,
+html body #ui #modalBox .hnBrief label,
+html body #ui #modalBox .ws .wsBottom {
+  color: #10243d !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+}
+html body #ui #modalBox .ability-picker .ap-title svg {
+  color: var(--ii-ink) !important;
+  filter: none;
+}
+html
+  body
+  #ui
+  #modalBox
+  .ability-picker
+  .ap-options
+  button
+  svg.ap-preview[data-print] {
+  background: transparent;
+  mask-image: linear-gradient(90deg, transparent, #000 7% 93%, transparent);
+}
+@media (min-width: 1250px) {
+  html body #ui #modalBox[data-page="abilities"] .ap-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+html body #ui #modalBox .hnBrief > header {
+  background-size: 100% 100% !important;
+  background-position: right !important;
+}
+html
+  body
+  #ui
+  #modalBox
+  .hnBrief
+  > header
+  :is(h1, h2, .hnKicker, .hnStory, .hnFinale) {
+  background: #10243df5 !important;
+  width: fit-content;
+  padding: 3px;
+}
+html body #ui #modalBox .hnTrials li + li {
+  border-left-color: #10243da1;
+}
+html body #ui #modalBox .hnPrep .hnLevels button {
+  color: #10243d !important;
+}
+html body #ui #modalBox .ws .wsBottom {
+  background: transparent !important;
+}
+html body #ui #modalBox .ws .wsMat.short :is(b, strong):last-of-type {
+  color: #9d2618 !important;
+}
+html body #ui #modalBox .ws .wsEntry:not(.wsActive, [aria-pressed="true"]) {
+  color: #10243d !important;
+  background: #faebcd !important;
+  border: 1px solid;
+}
+html body #ui #modalBox .ws .wsStatus {
+  color: #fff1d3 !important;
+  background-color: #10243df2 !important;
+}
+html body #ui #modalBox .wsHero[data-recipe="thornback"]::after {
+  content: "";
+  display: block;
+  flex: 0 0 24%;
+  aspect-ratio: 1.25;
+  background: url(./print/thornback.webp) center/contain no-repeat;
+  mix-blend-mode: multiply;
+}
+html
+  body
+  #locker[open]
+  :is(
+    .lk-right,
+    .lk-stat,
+    .lk-actions,
+    .lk-hero,
+    .lk-left,
+    .lk-row,
+    .lk-tile,
+    .lk-toolbar
+  ) {
+  --dim: #353d45;
+  --gold: #762719;
+}
+html body #locker[open] :is(.lk-stat, .lk-row) :is(.lk-up, .lk-down) {
+  font-weight: 700;
+}
+html body #locker[open] .lk-hero h2 {
+  color: var(--ii-ink) !important;
+  background: none !important;
+}
+html body #ui #modalBox .ability-picker .ap-options button .ap-locked {
+  color: #992618 !important;
+}
+html body #ui #modalBox .ability-picker .ap-options button .ap-trigger strong {
+  background: transparent !important;
+  color: #902014 !important;
+}
+html body #ui #modalBox .ability-picker .ap-preview {
+  filter: grayscale(1) sepia(0.25);
+}
+html body #ui #modalBox .ability-picker .ap-head strong {
+  font-family: Field, sans-serif;
+}
+html body #ui #modalBox .ability-picker .ap-fixed {
+  padding: 0.7em;
+}
+@media (max-width: 960px) {
+  html body #ui #modalBox .wsHero[data-recipe="thornback"]::after {
+    display: none;
+  }
+}
+/* Printed tables, gameplay panels and inspectors. Layered important rules win over older theme declarations. */
+@layer field {
+  :is(#ui #modalBox, #wc-panel, #locker, #matchShop, #ui #deploy, #ui #results)
+    :is(
+      .lbcard,
+      .lbtext,
+      .lbhead,
+      .scitem,
+      .scitem .acts,
+      .class-record,
+      .rank,
+      .fieldBrief,
+      .fieldFit,
+      .fieldActions,
+      .ffBook,
+      .ffOrders,
+      .ffBody,
+      .ffGo,
+      .ffSelection,
+      .ffLegend,
+      .ffPages,
+      .ffWatch,
+      .ffChapter,
+      .ffMissions,
+      .ffRescueOrder,
+      .ffManifest,
+      .ffEntry,
+      .ironPage,
+      .ironRoute,
+      .ironSetup,
+      .ironModes,
+      .ironLead,
+      .ironSize,
+      .ironForce,
+      .mfBench,
+      .mfScroll,
+      .mfSpec,
+      .mbPage,
+      .mbSetup,
+      .mbPilot,
+      .mbOptions,
+      .tg-summary,
+      .tg-hero,
+      .tg-overview,
+      .tg-goal,
+      .tg-track,
+      .tg-search,
+      .tg-list,
+      .tg-launch,
+      .rack-detail,
+      .rack-info,
+      .rack-stats,
+      .rack-done,
+      .rack-family,
+      .arsenal,
+      .ability-picker,
+      .wsBody,
+      .wsDetail,
+      .wsMat,
+      .wsLabel,
+      .wsStatus,
+      .lk-hero,
+      .lk-hero h2,
+      .lk-hint,
+      .pack-status,
+      .pack-skills,
+      .hnTrials,
+      .hnTrials li div,
+      .hnPrep,
+      .hnPrep legend,
+      .hnTactics,
+      .hnLevels,
+      .ap-mode,
+      .ability-picker [role="status"],
+      .nb-library,
+      .nb-kicker,
+      .bdesc,
+      .bacts,
+      .lcard,
+      .bgcard,
+      .sidecol,
+      .sidehead,
+      .presetdesc,
+      .modeHelp,
+      .bsum,
+      .srow,
+      .layers,
+      .motors,
+      .mix
+    ) {
+    background: transparent !important;
+    color: #10243d !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+    border-color: #10243d70 !important;
+  }
+  #ui
+    #modalBox
+    :is(
+      .lbcard,
+      .scitem,
+      .class-record,
+      .fieldBrief,
+      .rank,
+      .rack-detail,
+      .wsHero
+    ) {
+    border: 1px solid #10243d99 !important;
+    border-radius: 2px !important;
+  }
+  #ui
+    #modalBox
+    :is(
+      .lbgrid,
+      .sclist,
+      .class-records,
+      .ffBook,
+      .ironPage,
+      .ws,
+      .tg-root,
+      .mbPage,
+      .mfBench,
+      .wfBook,
+      .hnBrief,
+      .arsenal
+    ) {
+    --dim: #483f35;
+    --muted: #524a3f;
+    --gold: #8b2c14;
+    --ink: #10243d;
+    --bone: #10243d;
+  }
+  #ui #modalBox .lbtext :is(.lbkind, .stars),
+  #ui #modalBox .scitem :is(.stars, .scfac),
+  #ui #modalBox .medal:not(.got) {
+    opacity: 1 !important;
+    color: #4c4335 !important;
+  }
+  #ui
+    #modalBox
+    :is(
+      .lbtext,
+      .lbhead,
+      .class-record,
+      .fieldFit,
+      .scitem,
+      .rank,
+      .tg-hero,
+      .ffMissions,
+      .ironRoute,
+      .wsDetail,
+      .mfBench,
+      .ap-head,
+      .rack-detail,
+      .pack-status
+    )
+    :is(h2, h3, h4, strong, .dim, small, .label, b) {
+    color: inherit !important;
+    text-shadow: none !important;
+  }
+  #ui #modalBox .book-heading:before {
+    content: none !important;
+  }
+  #ui #modalBox .book-heading .book-title {
+    background: none !important;
+  }
+  #ui
+    #modalBox
+    :is(
+      .ffAtlas,
+      .ironArt,
+      .wfArt,
+      .mbMaps button,
+      .huntCards button,
+      .hnReward,
+      .hnReward.hnRoyal,
+      .mfStage,
+      .fieldPhoto,
+      .nb-top,
+      .tg-plaque,
+      .ironStamp,
+      .mfStage label,
+      .ironTitle,
+      .wfBook header,
+      .ws header .wsStatus,
+      .ws header .wsStatus *,
+      .mfBench header,
+      .tg-head,
+      .tg-head .tg-heading,
+      .lk-banner
+    ) {
+    color: #fff0d0 !important;
+    text-shadow: none !important;
+  }
+  #ui
+    #modalBox
+    :is(.mbMaps button, .huntCards button)
+    :is(b, span, .huntCaption, .huntTier),
+  #ui #modalBox .ironTitle :is(h2, div) {
+    color: #fff0d0 !important;
+    background-color: #0a2139e8 !important;
+    text-shadow: none !important;
+  }
+  #ui #modalBox :is(.mbMaps button, .huntCards button)[aria-pressed="true"] {
+    outline: 3px solid #b72e19 !important;
+    outline-offset: -3px;
+  }
+  #ui #modalBox .ironRoute li {
+    border-color: #10243d80 !important;
+  }
+  #ui #modalBox .ironRoute header h3 {
+    color: #ffefce !important;
+  }
+  #ui
+    #modalBox
+    :is(
+      .ironPlay,
+      .ffGo button:last-child,
+      .wfGo button:last-child,
+      .hnBrief footer button:last-child,
+      .tg-launch .tg-main,
+      .huntLead button:not(:disabled)
+    ) {
+    background: #b72e19 !important;
+    color: #fff0d0 !important;
+  }
+  #ui #modalBox .hnBrief header {
+    background:
+      linear-gradient(90deg, #10243d 0 25%, transparent 57%),
+      url(./print/night.webp) right center/auto 100% no-repeat #10243d !important;
+  }
+  #ui #modalBox .hnBrief header :is(.hnKicker, .hnStory, .hnFinale, h2) {
+    color: var(--ii-paper) !important;
+  }
+  #ui #modalBox .hnBrief .hnReward {
+    color: var(--ii-paper) !important;
+    background: #10243d !important;
+  }
+  #ui #modalBox .hnBrief .hnReward.hnRoyal {
+    background: #a32917 !important;
+  }
+  #ui #modalBox .ws .wsHero h3 {
+    color: #10243d !important;
+  }
+  #ui #modalBox .ws header .wsStatus {
+    background: #10243df2 !important;
+  }
+  #ui #modalBox .ws .wsMat .short {
+    color: #942918 !important;
+  }
+  #ui #modalBox .ws .wsMat .met {
+    color: #10534d !important;
+  }
+  #ui #modalBox .ws .wsEntry[aria-pressed="false"] {
+    background: #faebcd !important;
+    color: #10243d !important;
+  }
+  #ui #modalBox .tg-root .tg-map .tg-pin {
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    clip-path: none !important;
+  }
+  #ui #modalBox .tg-root .tg-map .tg-pin[aria-pressed="true"] .tg-plaque {
+    background: #a92c1a !important;
+  }
+  #ui #modalBox .tg-root .tg-map .tg-pin .tg-plaque {
+    background: #10243d !important;
+    color: white !important;
+  }
+  #ui #modalBox .tg-root .tg-summary {
+    background: #faebcd !important;
+  }
+  #ui #modalBox .tg-root .tg-drill[aria-pressed="true"] {
+    background: #b72e19 !important;
+    color: #fff0d0 !important;
+  }
+  #ui #modalBox .tg-hero :is(h2, h3) {
+    color: #10243d !important;
+  }
+  #ui #modalBox .mfBench {
+    background: var(--ii-stock) !important;
+  }
+  #ui #modalBox .mfBench .mfChoices :is(.mfKey, b) {
+    color: inherit !important;
+  }
+  #ui #modalBox .mfBench :is(.mfKey, label, h3, legend) {
+    color: #10243d !important;
+  }
+  #ui #modalBox .mfBench .mf-paint {
+    border-bottom: 6px solid var(--paint, #10243d) !important;
+  }
+  #ui #modalBox .wsBottom {
+    color: #10243d !important;
+    background: none !important;
+  }
+  #ui #modalBox .hnReward {
+    background: #10243d !important;
+    color: #fff0d0 !important;
+  }
+  #ui #modalBox[data-page="keys"] {
+    background: var(--ii-stock) !important;
+    padding-bottom: 12px !important;
+  }
+  #ui #modalBox .nb-banner :is(p, h2) {
+    background: #f8e7cadd !important;
+    color: #10243d !important;
+  }
+  #ui #modalBox .nb-entry:disabled {
+    opacity: 1 !important;
+    color: #494439 !important;
+  }
+  #ui #modalBox .ability-picker .ap-options button .ap-title svg {
+    color: #10243d !important;
+    filter: none !important;
+  }
+  #ui #modalBox .ap-options button .ap-locked {
+    color: #912214 !important;
+  }
+  #ui #modalBox .ap-options button .ap-trigger strong {
+    color: #922218 !important;
+    background: none !important;
+  }
+  #ui #modalBox .rack-items button[aria-pressed="true"],
+  #matchShop .mc-card.selected {
+    background: #dce6cc !important;
+    color: #10243d !important;
+    border: 2px solid #125347 !important;
+  }
+  #ui
+    #modalBox
+    :is(
+      .mapcard,
+      .mbMaps button,
+      .huntCards button,
+      .fieldPhoto,
+      .mf-paint button
+    ) {
+    background-color: #10243d !important;
+    color: #ffefcf !important;
+  }
+  #ui #modalBox .mapcard.on {
+    background-color: #b72e19 !important;
+    color: white !important;
+  }
+  #ui #modalBox :is(.ffAtlas, .ffAtlas button, .ffAtlas .ffDistrict) {
+    color: #ffefcf !important;
+    background-color: #10243d !important;
+  }
+  #ui #modalBox .ffAtlas button:is(.goal, [aria-pressed="true"]) {
+    color: #10243d !important;
+    background: #fff0ce !important;
+  }
+  #ui #modalBox .ffAtlas button.exit {
+    outline: 2px solid #61d5a2;
+  }
+  #ui #scoreboard .sb,
+  #ui #results .sb {
+    background: var(--ii-stock) !important;
+    color: #10243d !important;
+    backdrop-filter: none !important;
+    opacity: 1 !important;
+  }
+  #ui #scoreboard .sb h4,
+  #ui #results .sb h4 {
+    background: #10243d !important;
+    color: #ffefcf !important;
+  }
+  #ui #scoreboard .sb h4 span,
+  #ui #results .sb h4 span {
+    color: #fff0d0 !important;
+  }
+  #ui #scoreboard .sb tr.me td,
+  #ui #results .sb tr.me td {
+    background: #af2d19 !important;
+    color: #fff0d0 !important;
+  }
+  #ui #results .rsb {
+    width: min(95vw, 1100px);
+  }
+  #ui #results .sb table,
+  #ui #scoreboard .sb table {
+    font-variant-numeric: tabular-nums;
+  }
+  #ui #results .sb td,
+  #ui #scoreboard .sb td {
+    font-weight: 600;
+  }
+  #ui #mapOverlay aside h2,
+  #ui #mapOverlay aside h3 {
+    color: #10243d !important;
+  }
+  #ui #results > .sub {
+    color: #10243d !important;
+  }
+  #ui #results > .statgrid .stat:first-child {
+    color: white !important;
+    background: #145f55 !important;
+  }
+  #ui #results > .statgrid .stat:first-child * {
+    color: white !important;
+  }
+  @media (min-height: 700px) {
+    #ui #results {
+      background:
+        var(--ii-plate) center top/100% 14vh no-repeat,
+        var(--ii-stock) !important;
+      padding-top: 14vh;
+    }
+  }
+}
+
+@layer field {
+  #warcamp #wc-panel .pc-camp .pc-scene {
+    grid-column: 2 / 3 !important;
+    background-position: center !important;
+    min-width: 0;
+  }
+  #warcamp #wc-panel .pc-camp .pc-scene:before {
+    display: none !important;
+  }
+  #warcamp #wc-panel .pc-camp .pc-brief {
+    width: 100%;
+    max-width: 100%;
+    max-height: 57%;
+    background: var(--ii-stock) !important;
+    padding: 0.85em;
+    line-height: 1.22;
+  }
+  #warcamp #wc-panel .pc-camp .pc-brief h3 {
+    font:
+      400 clamp(26px, 3vw, 60px)/1.1 IronPoster,
+      sans-serif !important;
+    letter-spacing: 0.015em !important;
+    text-transform: uppercase;
+  }
+  #warcamp #wc-panel .pc-camp .pc-orders {
+    background: var(--ii-stock) !important;
+    color: #10243d !important;
+  }
+  #warcamp #wc-panel .pc-camp .pc-head {
+    background: var(--ii-plate) center/auto 100% no-repeat #10243d !important;
+  }
+  #warcamp #wc-panel .pc-camp .pc-body {
+    gap: 0.6em !important;
+  }
+  #warcamp
+    #wc-panel
+    .pc-camp
+    :is(.pc-captain, .pc-orders, .pc-brief)
+    :is(b, h3, small, p, span, .pc-objective, .pc-route) {
+    color: inherit !important;
+    text-shadow: none !important;
+  }
+  #warcamp #wc-panel .pc-camp .pc-orders .pc-go span {
+    color: #fff1ce !important;
+  }
+  #warcamp #wc-rail button[aria-current="page"] {
+    background: #bd331a !important;
+    color: white !important;
+    clip-path: var(--arrow);
+  }
+  #ui #modalBox .ability-picker kbd {
+    color: #10243d !important;
+    background-color: #f7e6c4 !important;
+  }
+  #ui #modalBox .ironStamp {
+    background-color: #10243d !important;
+  }
+  #ui #modalBox .ironPlay .ironForce {
+    color: inherit !important;
+  }
+  #locker[open] header :is(.lk-level, .lk-resources) {
+    background: #10243de8 !important;
+    color: #fff1ce !important;
+  }
+  #ui #modalBox .ws .wsMat b.short {
+    color: #9e2316 !important;
+  }
+  #ui #modalBox .ws .wsMat b.met {
+    color: #12534a !important;
+  }
+  #ui #modalBox .tg-root .tg-heading h2 {
+    background-color: #10243d !important;
+    color: #fff0d0 !important;
+  }
+  #ui #modalBox .mfBench header h2 {
+    color: #ffefce !important;
+  }
+  #ui #modalBox .ws .wsHero h3 {
+    font:
+      400 clamp(19px, 1.75vw, 31px)/1.15 IronPoster,
+      sans-serif !important;
+  }
+  #ui #modalBox .ws .wsHero {
+    gap: 10px;
+  }
+  #ui #modalBox .ws .wsMat {
+    border: none !important;
+    border-bottom: 1px solid #10243d70 !important;
+  }
+  #ui #modalBox .ws .wsBottom {
+    background: var(--ii-stock) !important;
+    border-top: 1px solid #10243d !important;
+  }
+  #ui #modalBox .ws .wsBottom button {
+    background: #10243d !important;
+    color: #fff1ce !important;
+  }
+  #ui #modalBox .ws .wsBottom button:disabled {
+    background: #cec1a5 !important;
+    color: #322e26 !important;
+  }
+  #ui #modalBox .ws .wsBottom .wsGold:not(:disabled) {
+    background: #af3018 !important;
+  }
+  #ui #modalBox .hnTactics .hnLevels button[aria-pressed="true"] {
+    border: 2px solid #12554c !important;
+  }
+  #ui #modalBox .hnBrief footer button {
+    color: #fff1ce !important;
+    background: #b72e19 !important;
+  }
+  #ui #modalBox .ap-options button[aria-pressed="true"] {
+    border: 2px solid #ae3019 !important;
+  }
+  #ui #modalBox .ap-options button:focus-visible {
+    outline: 3px solid #0a5c69 !important;
+  }
+  #ui #modalBox .ap-fixed kbd {
+    background: #10243d !important;
+    color: #ffefcf !important;
+  }
+  #ui #modalBox .ap-title {
+    font-size: clamp(16px, 1.37vw, 23px) !important;
+  }
+  #ui #modalBox .ap-options button {
+    font-family: var(--ii-body);
+    font-size: clamp(13px, 1.06vw, 17px);
+    font-weight: 500;
+  }
+  #ui #modalBox .ap-options button:disabled {
+    opacity: 1 !important;
+  }
+  #ui #modalBox .ap-options button .ap-detail {
+    font-size: 1em !important;
+  }
+  #ui #modalBox .ap-pins button {
+    min-height: 44px;
+  }
+  #ui #modalBox svg.ap-preview[data-print] {
+    object-fit: contain;
+  }
+  #ui #modalBox .ap-preview {
+    color: #10243d;
+  }
+  #ui #modalBox .ap-options .ap-trigger {
+    font-weight: 600;
+  }
+  #ui #modalBox .ap-options .ap-title b {
+    color: white !important;
+  }
+  #ui #modalBox .ap-options button .ap-time {
+    font:
+      700 14px Field,
+      sans-serif !important;
+  }
+  #ui #modalBox .ap-options button .ap-locked {
+    font-size: 13px;
+  }
+}
+@layer field {
+  html
+    body
+    #warcamp
+    #wc-panel
+    :is(
+      .wc-ledger,
+      .wc-challenge,
+      .wc-stock,
+      .st-detail,
+      .wc-sources,
+      .wc-feature:not(button),
+      .wc-model-title:not(.wc-showcase *)
+    ) {
+    background: #eed9b4 !important;
+    color: #10243d !important;
+    border: 1px solid #90734e !important;
+    text-shadow: none !important;
+  }
+  html
+    body
+    #warcamp
+    #wc-panel
+    :is(
+      .wc-ledger,
+      .wc-challenge,
+      .wc-stock,
+      .st-detail,
+      .wc-sources,
+      .wc-feature:not(button)
+    )
+    :is(p, div, small, span, b, strong):not(button *) {
+    color: #10243d !important;
+    text-shadow: none !important;
+  }
+  html body #warcamp #wc-panel button:disabled {
+    opacity: 1 !important;
+    background-color: #dcc9aa !important;
+    color: #493e36 !important;
+    border-style: dashed !important;
+  }
+}
+@layer field {
+  html body #ui #modalBox .ffBook footer,
+  html body #ui #modalBox .ffBook footer p,
+  html body #ui #modalBox .mfPage .mfBench,
+  html body #ui #modalBox .mfPage .mfScroll,
+  html body #ui #modalBox .mfPage .mfSpec {
+    background: #f5e5c5 !important;
+    color: #10243d !important;
+    text-shadow: none !important;
+  }
+  html body #ui #modalBox .ffBook footer button.ffGo {
+    background: #aa301c !important;
+    color: #fff6df !important;
+  }
+}
+@layer field {
+  html
+    body
+    #ui
+    #mapOverlay
+    .map-side
+    :is(h3, summary, .maptools, .mt-row, .lg, p),
+  html body #ui #modalBox .nb-book .nb-save {
+    color: #10243d !important;
+    text-shadow: none !important;
+  }
+  html body #ui #mapOverlay .map-side #squad .sm,
+  html body #warcamp #wc-panel .range-selection {
+    background: #10243d !important;
+    color: #fff1ce !important;
+  }
+  html body #ui #mapOverlay .map-side #squad .sm .n,
+  html
+    body
+    #warcamp
+    #wc-panel
+    .range-selection
+    :is(span, b, small, div):not(button *) {
+    color: #fff1ce !important;
+  }
+}
+@layer field {
+  html body #warcamp #wc-panel .mc-head {
+    background: #10243d var(--ii-plate) right center / auto 100% no-repeat !important;
+  }
+  html body #warcamp #wc-panel .mc-head #wc-title {
+    color: #fff1ce !important;
+    background: #10243d !important;
+  }
+  html body #warcamp #wc-panel .mc-head button svg,
+  html body #warcamp #wc-panel .mc-detail button svg {
+    color: inherit !important;
+  }
+  html body #warcamp #wc-panel .mc-list button[style*="--scene"] {
+    background-image: var(--scene) !important;
+    background-size: 34% 100% !important;
+    background-repeat: no-repeat !important;
+    background-position: right !important;
+    padding-right: 35% !important;
+  }
+}
+
+/* Second print. Artwork stays separate from names, actions and live models. */
+@layer field {
+  html body #warcamp #wc-panel:has(.wc-fitting) {
+    clip-path: none !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  html body #warcamp #wc-shade:not(:has([data-page="talk"])) {
+    background: transparent !important;
+  }
+  html body #warcamp #wc-panel .wc-showcase {
+    color: #fff1ce !important;
+    text-shadow: none !important;
+    pointer-events: none;
+  }
+  html body #warcamp #wc-panel .wc-showcase :is(button, #wc-turn) {
+    pointer-events: auto;
+  }
+  html body #warcamp #wc-panel .wc-showcase .wc-model-title {
+    justify-self: center;
+    width: fit-content;
+    max-width: 98%;
+    padding: 0.4em 1.5em;
+    background: #10243def !important;
+    clip-path: var(--ii-edge);
+  }
+  html body #warcamp #wc-panel .wc-showcase .wc-model-title :is(b, .wc-kicker) {
+    color: #fff1ce !important;
+    text-shadow: none !important;
+  }
+  html body #warcamp #wc-panel .wc-showcase .wc-fitrow {
+    padding: 0.25em;
+    background: #10243d !important;
+    border: 1px solid #f5e5c5;
+    border-radius: 0 !important;
+  }
+  html body #warcamp #wc-panel .wc-showcase .wc-fitrow button:not(.gold) {
+    color: #10243d !important;
+    background: #faebcd !important;
+  }
+  html body #warcamp #wc-panel .wc-showcase #wc-turn {
+    touch-action: none;
+    cursor: grab;
+  }
+  html body #warcamp #wc-panel .wc-showcase #wc-turn:active {
+    cursor: grabbing;
+  }
+  html body #warcamp #wc-panel .wc-showcase #wc-model-name {
+    font:
+      400 clamp(18px, 2.4vw, 42px)/1.1 IronPoster,
+      sans-serif;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  html
+    body
+    :is(
+      #ui #modalBox,
+      #warcamp #wc-panel,
+      #captain-select,
+      #cloud-panel,
+      #ui #results,
+      #ui #pause,
+      #ui #menu
+    ) {
+    --ii-plate: url(./print/summit.webp) !important;
+  }
+  html
+    body
+    :is(#ui #modalBox, #warcamp #wc-panel):is(
+      [data-page="custom"],
+      [data-page="browse"],
+      [data-page="battle"],
+      [data-page="iron"],
+      [data-page="story"],
+      [data-page="mechBattles"],
+      [data-page="ops"],
+      [data-page="scen"],
+      [data-page="training"],
+      [data-page="archive"],
+      [data-page="command"],
+      [data-page="gate"],
+      [data-page="hall"],
+      [data-page="map"],
+      [data-page="quick"]
+    ),
+  html body #ui #deploy {
+    --ii-plate: url(./print/citadel.webp) !important;
+  }
+  html
+    body
+    :is(#ui #modalBox, #warcamp #wc-panel):is(
+      [data-page="hunts"],
+      [data-page="frontier"],
+      [data-page="frontierLodge"],
+      [data-page="discoveries"],
+      [data-page="infirmary"],
+      [data-page="social"]
+    ) {
+    --ii-plate: url(./print/grizzly.webp) !important;
+  }
+  html
+    body
+    :is(#ui #modalBox, #warcamp #wc-panel):is(
+      [data-page="kits"],
+      [data-page="lists"],
+      [data-page="pack"],
+      [data-page="packages"],
+      [data-page="armory"],
+      [data-page="board"],
+      [data-page="market"],
+      [data-page="motor"],
+      [data-page="shop"],
+      [data-page="stitches"],
+      [data-page="workshop"]
+    ),
+  html body :is(#locker, #matchShop) {
+    --ii-plate: url(./print/bivouac.webp) !important;
+  }
+  html body #ui #modalBox[data-page="zombies"] {
+    --ii-plate: url(./print/night.webp) !important;
+  }
+  html body #ui #modalBox[data-page="frostfall"] {
+    --ii-plate: url(./print/winter.webp) !important;
+  }
+  html
+    body
+    :is(#ui #modalBox, #warcamp #wc-panel, #cloud-panel)
+    :is(.book-heading, header:first-child, .ws > header) {
+    background: var(--ii-plate) right 8% center/auto 100% no-repeat #10243d !important;
+  }
+  html
+    body
+    :is(#ui #modalBox, #warcamp #wc-panel)
+    :is(
+      .book-heading .book-title,
+      header:first-child h2,
+      header:first-child .wc-kicker
+    ) {
+    background: #10243d !important;
+    color: #fff1ce !important;
+    width: fit-content;
+    padding-right: 0.28em;
+  }
+  html body #ui #modalBox .book-heading .book-title:before {
+    content: "/// ";
+    color: #ee5631;
+    font-style: italic;
+  }
+  html body #ui #modalBox .rotationBook .opgrid button[data-act="rotate"] {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    text-align: left;
+    justify-content: start;
+    background: #faebcd !important;
+    color: #10243d !important;
+    border: 1px solid #10243d !important;
+  }
+  html
+    body
+    #ui
+    #modalBox
+    .rotationBook
+    .opgrid
+    button[data-act="rotate"]:is(:hover, :focus-visible) {
+    background: #ebc993 !important;
+  }
+  html
+    body
+    #ui
+    #modalBox
+    .rotationBook
+    .opgrid
+    button[data-act="rotate"]:before {
+    content: "";
+    width: 24%;
+    height: clamp(24px, 5vh, 58px);
+    background: var(--engraving) center/contain no-repeat;
+    border-right: 1px solid #9f8662;
+    mix-blend-mode: multiply;
+  }
+  html
+    body
+    #warcamp
+    #wc-panel[data-page="social"]
+    .wc-grid:has([data-camp="track:Marshal Rowan"])
+    button:is([data-camp^="track:"], [data-camp="gym"]):not(.gold)
+    svg {
+    display: none;
+  }
+  html
+    body
+    #warcamp
+    #wc-panel[data-page="social"]
+    .wc-grid:has([data-camp="track:Marshal Rowan"])
+    button:is([data-camp^="track:"], [data-camp="gym"]):not(.gold):before {
+    content: "";
+    flex: none;
+    width: 2.8em;
+    height: 2.8em;
+    mix-blend-mode: multiply;
+    background: var(--engraving, url(./print/insignia.svg)) center/contain
+      no-repeat;
+  }
+  html
+    body
+    #warcamp
+    #wc-panel[data-page="social"]
+    .wc-grid
+    button:has(svg):not(:has(span)):before {
+    display: none;
+  }
+  @media (min-width: 960px) and (min-height: 590px) {
+    html body #ui #modalBox[data-page="kits"] button[data-act="kit-choice"] {
+      position: relative;
+      padding-right: clamp(86px, 9vw, 150px) !important;
+      min-height: 13em;
+      background: #faebcd !important;
+      color: #10243d !important;
+      border: 1px solid #10243d !important;
+    }
+    html
+      body
+      #ui
+      #modalBox[data-page="kits"]
+      button[data-act="kit-choice"][aria-pressed="true"] {
+      box-shadow: inset 0 0 0 3px #b72e19 !important;
+    }
+    html body #ui #modalBox button[data-act="kit-choice"]:after {
+      content: "";
+      position: absolute;
+      inset: 12% 2% 4% auto;
+      width: 32%;
+      max-width: 9vw;
+      background: var(--kit, url(./print/ruck.webp)) center/contain no-repeat;
+      mix-blend-mode: multiply;
+    }
+    #modalBox [data-act="kit-choice"]:nth-child(2) {
+      --kit: url(./print/wireless.webp);
+    }
+    #modalBox [data-act="kit-choice"]:nth-child(3) {
+      --kit: url(./print/ordnance.webp);
+    }
+    html body #ui #modalBox[data-page="custom"] .medals {
+      margin-right: 22%;
+    }
+    html body #ui #modalBox[data-page="custom"] {
+      position: relative;
+    }
+    html body #ui #modalBox[data-page="custom"]:after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0 auto;
+      width: 23%;
+      height: 55%;
+      background: url(./print/sentinel.webp) right bottom/contain no-repeat;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+    html
+      body
+      #ui
+      #modalBox[data-page="battle"]
+      > :not(.book-heading, .fieldTabs, .maps, .bacts) {
+      margin-left: 15%;
+    }
+    html body #ui #modalBox[data-page="battle"] {
+      position: relative;
+    }
+    html body #ui #modalBox[data-page="battle"]:after {
+      content: "";
+      position: absolute;
+      bottom: 13%;
+      left: 0;
+      width: 15%;
+      height: 42%;
+      transform: scaleX(-1);
+      background: url(./print/sentinel.webp) left bottom/contain no-repeat;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+    html body #ui #modalBox .flLodge .wsDetail:after {
+      content: "";
+      display: block;
+      height: clamp(110px, 21vh, 240px);
+      flex-shrink: 1;
+      order: 8;
+      background: url(./print/lookout.webp) center bottom/contain no-repeat;
+      mix-blend-mode: multiply;
+    }
+    html body #ui #modalBox .flLodge .wsBottom {
+      order: 9;
+    }
+    html body #ui #modalBox .fj-chapters:after {
+      content: "";
+      display: block;
+      height: 8em;
+      background: url(./print/insignia.svg) center/contain no-repeat;
+      opacity: 0.83;
+    }
+    html body #warcamp #wc-panel .wc-find,
+    html
+      body
+      #warcamp
+      #wc-panel:is([data-page="board"], [data-page="market"])
+      button.wc-feature {
+      position: relative;
+      padding-right: 30% !important;
+      min-height: 9em;
+    }
+    html body #warcamp #wc-panel .wc-find:after,
+    html
+      body
+      #warcamp
+      #wc-panel:is([data-page="board"], [data-page="market"])
+      button.wc-feature:after {
+      content: "";
+      position: absolute;
+      inset: 4% 3% 4% auto;
+      width: 24%;
+      mix-blend-mode: multiply;
+      background: var(--vignette, url(./print/logbook.webp)) center/contain
+        no-repeat;
+    }
+    #wc-panel[data-page="board"] {
+      --vignette: url(./print/dispatch.webp);
+    }
+    #wc-panel[data-page="market"] {
+      --vignette: url(./print/stores.webp);
+    }
+    html
+      body
+      #ui
+      #modalBox:is(
+        [data-page="arsenal"],
+        [data-page="hunts"],
+        [data-page="iron"]
+      ) {
+      padding-bottom: clamp(48px, 8vh, 95px) !important;
+      background:
+        url(./print/foothills.webp) bottom center/100% 8vh no-repeat,
+        var(--ii-stock) !important;
+    }
+    html body #ui #modalBox[data-page="class"]:after {
+      content: "";
+      display: block;
+      height: 42px;
+      background: url(./print/foothills.webp) center bottom/100% auto no-repeat;
+    }
+  }
+}
+@layer field {
+  #modalBox .rotationBook button[data-act="rotate"][data-v="0"] {
+    --engraving: url(./print/playlist-0.webp);
+  }
+  #modalBox .rotationBook button[data-act="rotate"][data-v="1"] {
+    --engraving: url(./print/playlist-1.webp);
+  }
+  #modalBox .rotationBook button[data-act="rotate"][data-v="2"] {
+    --engraving: url(./print/playlist-2.webp);
+  }
+  #modalBox .rotationBook button[data-act="rotate"][data-v="3"] {
+    --engraving: url(./print/playlist-3.webp);
+  }
+  #modalBox .rotationBook button[data-act="rotate"][data-v="4"] {
+    --engraving: url(./print/playlist-4.webp);
+  }
+  #modalBox .rotationBook button[data-act="rotate"][data-v="5"] {
+    --engraving: url(./print/playlist-5.webp);
+  }
+  #modalBox .rotationBook button[data-act="rotate"][data-v="6"] {
+    --engraving: url(./print/playlist-6.webp);
+  }
+  #modalBox .rotationBook button[data-act="rotate"][data-v="7"] {
+    --engraving: url(./print/playlist-7.webp);
+  }
+  #modalBox .rotationBook button[data-act="rotate"][data-v="8"] {
+    --engraving: url(./print/playlist-8.webp);
+  }
+  #wc-panel[data-page="social"]
+    button[data-camp="track:Marshal Rowan"]:not(.gold) {
+    --engraving: url(./print/host-marshal-rowan.webp);
+  }
+  #wc-panel[data-page="social"]
+    button[data-camp="track:Burr the smith"]:not(.gold) {
+    --engraving: url(./print/host-burr-the-smith.webp);
+  }
+  #wc-panel[data-page="social"]
+    button[data-camp="track:Captain Briar"]:not(.gold) {
+    --engraving: url(./print/host-captain-briar.webp);
+  }
+  #wc-panel[data-page="social"]
+    button[data-camp="track:Sergeant Hazel"]:not(.gold) {
+    --engraving: url(./print/host-sergeant-hazel.webp);
+  }
+  #wc-panel[data-page="social"] button[data-camp="track:Needle"]:not(.gold) {
+    --engraving: url(./print/host-needle.webp);
+  }
+  #wc-panel[data-page="social"] button[data-camp="track:Cog"]:not(.gold) {
+    --engraving: url(./print/host-cog.webp);
+  }
+  #wc-panel[data-page="social"] button[data-camp="track:Pip"]:not(.gold) {
+    --engraving: url(./print/host-pip.webp);
+  }
+  #wc-panel[data-page="social"]
+    button[data-camp="track:Archivist Elm"]:not(.gold) {
+    --engraving: url(./print/host-archivist-elm.webp);
+  }
+  #wc-panel[data-page="social"] button[data-camp="track:Fern"]:not(.gold) {
+    --engraving: url(./print/host-fern.webp);
+  }
+  #wc-panel[data-page="social"]
+    button[data-camp="track:Duty officer"]:not(.gold) {
+    --engraving: url(./print/host-duty-officer.webp);
+  }
+  #wc-panel[data-page="social"] button[data-camp="track:Sage"]:not(.gold) {
+    --engraving: url(./print/host-sage.webp);
+  }
+  #wc-panel[data-page="social"] button[data-camp="track:Ash"]:not(.gold) {
+    --engraving: url(./print/host-ash.webp);
+  }
+  #wc-panel[data-page="social"]
+    button[data-camp="track:Lieutenant Reed"]:not(.gold) {
+    --engraving: url(./print/host-lieutenant-reed.webp);
+  }
+  #wc-panel[data-page="social"]
+    button[data-camp="track:Warden Lark"]:not(.gold) {
+    --engraving: url(./print/host-warden-lark.webp);
+  }
+  #wc-panel[data-page="social"]
+    button[data-camp="track:Master Copper"]:not(.gold) {
+    --engraving: url(./print/host-master-copper.webp);
+  }
+  #wc-panel[data-page="social"] button[data-camp="track:Terry"]:not(.gold) {
+    --engraving: url(./print/host-terry.webp);
+  }
+  #wc-panel[data-page="social"] button[data-camp="gym"]:not(.gold) {
+    --engraving: url(./print/host-anaflow.webp);
+  }
+}
+@layer field {
+  html
+    body
+    #warcamp
+    #wc-panel
+    .wc-showcase
+    .wc-model-title
+    :is(.shop-character, .st-person)
+    button {
+    background: #10243d !important;
+    color: #ffefce !important;
+    border: 1px solid #ffefce !important;
+  }
+  html
+    body
+    #warcamp
+    #wc-panel
+    .wc-showcase
+    .wc-model-title
+    :is(.shop-character, .st-person)
+    button
+    svg {
+    color: #ffefce !important;
+  }
+  html
+    body
+    #warcamp
+    #wc-panel
+    .wc-showcase
+    .wc-fitrow
+    button[data-camp="fit:spin"][aria-pressed="true"],
+  html body #warcamp #wc-panel .wc-showcase .wc-fitrow button:hover {
+    background: #b72e19 !important;
+    color: white !important;
+  }
+  html body #ui #modalBox .huntBook .huntRank {
+    background: #10243d !important;
+    padding: 0.3em 0.75em;
+    color: #fff1ce !important;
+  }
+  html body #ui #modalBox .huntBook .huntLead:not(:disabled),
+  html body #ui #modalBox .arsenal .rack-done:not(:disabled) {
+    background: #b72e19 !important;
+    color: #fff1ce !important;
+    font:
+      400 clamp(18px, 1.6vw, 26px)/1.15 IronPoster,
+      sans-serif !important;
+    text-transform: uppercase;
+    clip-path: var(--arrow);
+    width: 100%;
+  }
+  html body #ui #modalBox .arsenal .rack-done:disabled {
+    opacity: 1 !important;
+    background: #154f49 !important;
+    color: #fff1ce !important;
+  }
+  html
+    body
+    #ui
+    #modalBox
+    .arsenal
+    .rack-slots
+    button:not([aria-pressed="true"]) {
+    background: #10243d !important;
+    color: #ffefce !important;
+  }
+  @media (min-width: 960px) and (min-height: 590px) {
+    html body #warcamp #wc-panel[data-page="infirmary"] {
+      position: relative;
+    }
+    html
+      body
+      #warcamp
+      #wc-panel[data-page="infirmary"]
+      > :is(.wc-grid, button) {
+      width: 74% !important;
+      margin-left: 26% !important;
+    }
+    html body #warcamp #wc-panel[data-page="infirmary"] > .wc-speech:after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 26%;
+      height: 64%;
+      background: url(./print/orderly.webp) bottom left/contain no-repeat;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+    html body #ui #results:has(> .recap) {
+      position: relative;
+    }
+    html body #ui #results:has(> .recap):before {
+      content: "FRONTLINE   /   RESULTS";
+      position: absolute;
+      top: 0;
+      left: 4vw;
+      line-height: 14vh;
+      font-family: IronPoster, sans-serif;
+      font-size: clamp(24px, 3.1vw, 60px);
+      letter-spacing: 0.035em;
+      color: #ffefce;
+    }
+    html body #ui #results > .recap {
+      width: min(88vw, 1300px) !important;
+      max-width: 90vw !important;
+    }
+    html body #ui #results > .recap .rsb {
+      width: 100% !important;
+      max-width: none !important;
+      gap: 1.4em;
+    }
+    html body #ui #results > .recap .sb {
+      flex: 1;
+    }
+    html body #ui #results > .recap .sb table {
+      font-size: clamp(13px, 1vw, 18px) !important;
+    }
+    html body #ui #results > .recap h1 {
+      font-size: clamp(48px, 5vw, 78px) !important;
+    }
+    html body #ui #results > .recap .statgrid {
+      width: 100%;
+      gap: 0.55em;
+    }
+    html body #ui #results > .recap .statgrid .stat {
+      border: 1px solid #665e50 !important;
+    }
+    html body #ui #modalBox[data-page="frontierLodge"] .wsDetail:after {
+      width: 100%;
+      background-position: center bottom;
+      min-height: 5em;
+      background-image: url(./print/lookout.webp), url(./print/foothills.webp);
+      background-size:
+        contain,
+        100% auto;
+      background-repeat: no-repeat;
+    }
+  }
+}
+@layer field {
+  html body #warcamp #wc-panel .wc-showcase .wc-model-title :is(.shop-character,.st-person) button {
+    flex:0 0 44px!important;
+    width:44px!important;
+    height:44px!important;
+    min-width:44px!important;
+  }
+  html body #warcamp #wc-panel .wc-showcase .wc-model-title :is(.shop-character,.st-person) {
+    width:fit-content;
+    max-width:100%;
+    margin-inline:auto;
+  }
+}
+@layer field {
+  html body #ui #modalBox[data-page=frontier] .wfBook > header .wfArt {
+    display:none!important;
+  }
+  html body #ui #modalBox[data-page=frontier] .wfBook > header {
+    background:#10243d url(./print/grizzly.webp) right center/auto 100% no-repeat!important;
+  }
+  html body #ui #modalBox[data-page=frontier] .wfBook > header > div {
+    background:#10243df0!important;
+    padding-right:.5em;
+  }
+  @media (min-width:960px) and (min-height:600px) {
+    html body #ui #deploy .dep-head {
+      background:#10243d url(./print/citadel.webp) 42% center/auto 100% no-repeat!important;
+    }
+    html body #ui #deploy .dep-head>div:first-child {
+      background:#10243d!important;
+      flex:0 1 auto;
+    }
+    html body #ui #deploy .dep-head .dep-score {margin-left:auto}
+    html body #ui #modalBox[data-page=about] section:has([data-act=saveExport]):after {
+      display:block;content:"";height:clamp(80px,12vh,155px);margin:.75em 0 0;
+      background:url(./print/logbook.webp) right bottom/contain no-repeat,url(./print/insignia.svg) 30% center/auto 85% no-repeat;
+      mix-blend-mode:multiply;
+    }
+    html body #ui #modalBox[data-page=about] [data-act=saveClear] {
+      background:#a92e1b!important;color:#ffefce!important;
+    }
+    html body #ui #modalBox:is([data-page=keys],[data-page=settings]) .book-heading {
+      background:#10243d url(./print/summit.webp) 74% center/auto 100% no-repeat!important;
+    }
+  }
+}
+
