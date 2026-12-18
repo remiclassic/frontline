@@ -1,0 +1,1 @@
+var e={fox:[1.9,1.57,1.04],badger:[1.6,1.41,1.1],rabbit:[1.89,1.44,1.24],otter:[1.6,1.43,1.1],stag:[2.2,1.78,1.38],owl:[1.5,1.31,1.12],squirrel:[1.6,1.34,1.22],beaver:[1.54,1.35,1.12]};function t(t,n){let[r,i,a]=e[t],o=1.94/r,s=-.88;return{scale:o,floor:s,width:2.32,height:2.45,focusY:s+i*o*n,focusSpan:a}}export{t};
