@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Opening Frontline</title>
+<a href="/play.html">Open Frontline</a>
+<script>
+const url=new URL('/play.html',location.origin);
+url.search=location.search;
+url.searchParams.delete('invite');
+const fragment=new URLSearchParams(location.hash.slice(1));
+fragment.delete('invite');
+url.hash=fragment.toString();
+location.replace(url.href);
+</script></html>

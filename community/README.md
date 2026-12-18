@@ -2,6 +2,14 @@
 
 Run independent team deathmatch for 2–8 Captains on your own hardware. Choose from 35 maps and host opt-in voice locally. The server uses the same battlefield simulation as the game. You need Node 24 or Docker, DNS and a secure public address. You do not need an AWS account. Register your hostname from shared Warcamp. Registration proves DNS control. Only a separate review can grant a verified badge. Independent matches award no permanent loot or XP.
 
+## Quick start
+
+Download both registration files to a private folder outside the server package. Install Node.js 24 and extract the full package. On Windows, open **Play Server.cmd**. On Linux, run `node setup.mjs`. Enter the path of the folder when prompted. Keep the window open during matches.
+
+Run `node setup.mjs --verify` to check the extracted files without a registration or network connection. For updates, extract into a new empty folder and check the download against the published checksum. Stop the old process before launching its replacement with the same registration folder. Keep the previous package until the new one appears in Warcamp.
+
+To check files without starting a game, run `node setup.mjs "/path/to/registration" --check`. This stays offline. You still need a public domain, a valid certificate and a reverse proxy forwarding WebSocket connections at /community to your host port. Never paste the contents of operator.key into chat or a support request.
+
 ## Operator setup
 
 1. Download the release. In My dedicated servers choose Register server. Enter your hostname and select guild ownership if applicable. Publish the displayed TXT record in DNS and verify within 15 minutes. Save host.json and operator.key within two minutes. Remove the TXT record after verification. Renew by repeating verification before the 30-day expiry. Renewal replaces the previous key immediately. After a guild leadership transfer the new leader must renew. Remove a compromised registration in the dashboard. Keep these two files outside the release directory and container build context. Never accept an account token, database credential or central signing key. Keep the machine clock synchronized.
