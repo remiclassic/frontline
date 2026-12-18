@@ -14,9 +14,9 @@
     <link rel="icon" href="/icon.svg" />
     <style>
       @font-face {
-        font-family: Cinzel;
-        src: url(/atlas/cinzel.woff2);
-        font-weight: 900;
+        font-family: Poster;
+        src: url(/atlas/anton.woff2);
+        font-weight: 400;
         font-display: swap;
       }
       * {
@@ -24,7 +24,7 @@
       }
       body {
         margin: 0;
-        background: #091619;
+        background: #091a2d;
         color: #e3e9e4;
         font:
           17px/1.68 "Segoe UI",
@@ -41,7 +41,7 @@
       header {
         background:
           linear-gradient(90deg, #08171af5, #07171aaa),
-          url(/warcamp/valley.webp) center/cover;
+          url(/atlas/warcamp-small.webp) center/cover;
         border-bottom: 1px solid #907347;
       }
       a {
@@ -63,7 +63,7 @@
       h1,
       h2 {
         font:
-          900 clamp(29px, 5vw, 52px)/1.12 Cinzel,
+          400 clamp(29px, 5vw, 52px)/1.12 Poster,
           serif;
         color: #fff6e3;
       }
@@ -88,6 +88,30 @@
       }
       footer {
         font-size: 15px;
+      }
+      h1,
+      h2 {
+        text-transform: uppercase;
+        letter-spacing: 0.025em;
+      }
+      main {
+        background: #fff2d6;
+        color: #10243d;
+      }
+      main h2,
+      main h3 {
+        color: #10243d;
+      }
+      main a,
+      main a:hover,
+      section:target h2 {
+        color: #a22c17;
+      }
+      main section {
+        border-color: #10243d66;
+      }
+      header {
+        border-bottom: 5px solid #d0361c;
       }
     </style>
   </head>

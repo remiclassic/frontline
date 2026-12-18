@@ -16,7 +16,7 @@
     />
     <meta
       property="og:image"
-      content="https://frontlineascendant.com/atlas/duel.webp"
+      content="https://frontlineascendant.com/atlas/warcamp.webp"
     />
     <meta property="og:url" content="https://frontlineascendant.com/" />
     <link rel="icon" href="./icon.svg" />
@@ -25,12 +25,15 @@
       as="font"
       type="font/woff2"
       crossorigin
-      href="./atlas/cinzel.woff2"
+      href="./atlas/anton.woff2"
     />
-    <script type="module" crossorigin src="./assets/index-uhq_Q4vc.js"></script>
+
+
+
+    <script type="module" crossorigin src="./assets/index-mFJM-bel.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
     <link rel="modulepreload" crossorigin href="./assets/CreatureMovement-CZX7KxAs.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-CE9y15MK.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-CK3nZqHR.css">
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -67,12 +70,14 @@
         ><svg><use href="#crest" /></svg
         ><span>Frontline<small>Ascendant</small></span></a
       >
-      <nav id="nav">
+      <nav id="nav" aria-label="Main">
         <a href="#overview">Overview</a><a href="#world">The World</a
         ><a href="#modes">Game Modes</a><a href="#heroes">Heroes</a
         ><a href="#trailers">Media</a><a href="#news">News</a>
       </nav>
-      <a class="gold" href="./play.html">Play Now</a>
+      <a class="gold" href="./play.html"
+        ><svg aria-hidden="true"><use href="#swords" /></svg>Play Now</a
+      >
       <button
         id="menu"
         aria-label="Toggle navigation"
@@ -84,28 +89,36 @@
     </header>
     <main>
       <section id="overview">
-        <picture
-          ><source media="(max-width:720px)" srcset="atlas/duel-small.webp" />
+        <picture>
+          <source
+            media="(max-width:720px)"
+            srcset="atlas/warcamp-small.webp"
+          />
           <img
             fetchpriority="high"
-            src="./atlas/duel.webp"
-            alt="A fox Captain faces the Iron Colossus across a wooded valley"
-        /></picture>
+            src="./atlas/warcamp.webp"
+            alt="A fox Captain arriving at the Warcamp gates"
+          />
+        </picture>
         <div class="intro">
-          <div class="insignia" aria-hidden="true">
-            <svg><use href="#crest" /></svg>
+          <div class="orders">
+            <img src="./atlas/marshal.webp" alt="" width="640" height="640" />
+            <div class="byline">Marshal Rowan</div>
+            <div class="stencil">First orders <em>///</em></div>
           </div>
-          <h1><b>Frontline</b><span>Ascendant</span></h1>
-          <h2>Small heroes. Colossal war.</h2>
-
+          <h1>Small heroes.<br />Colossal war.</h1>
+          <p>
+            Welcome, Captain. Lead your woodland squad into battle. Storm fortresses and bring down mechanical giants.
+          </p>
           <div class="actions">
             <a class="gold" href="./play.html"
-              ><svg><use href="#swords" /></svg>Play Now</a
-            ><button class="outline" id="watch"><i></i>Watch Trailer</button>
+              ><svg aria-hidden="true"><use href="#swords" /></svg>Play Now</a
+            >
+            <button class="outline" id="watch"><i></i>Watch Trailer</button>
           </div>
+          <div class="signed" aria-hidden="true">Marshal Rowan</div>
         </div>
         <div class="rail">
-          <div class="alpha">Public Alpha</div>
           <div class="slides">
             <button aria-label="Previous artwork">‹</button
             ><button aria-label="Next artwork">›</button><b>01</b
@@ -113,7 +126,9 @@
           </div>
           <a class="scroll" href="#colossus">Scroll to explore</a>
           <button id="journal">
-            <svg><use href="#book" /></svg>Field Journal
+            <img src="./atlas/patch.webp" width="104" height="104" alt="" /><span
+              ><small>Public Alpha</small>Field Journal <em>///</em></span
+            >
           </button>
         </div>
       </section>
@@ -268,5 +283,6 @@
       <h2 id="title"></h2>
       <div id="content"></div>
     </dialog>
+
   </body>
 </html>
