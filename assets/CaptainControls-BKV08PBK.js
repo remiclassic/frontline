@@ -1,0 +1,1 @@
+function e(e,t,n,r){for(let[t,i]of[[e,-1],[n,1]]){let e=!1,n=0;t.onpointerdown=a=>{a.button===0&&(t.setPointerCapture(a.pointerId),e=!1,n=window.setTimeout(()=>{e=!0,r()?.hold(i)},180))},t.onlostpointercapture=()=>{clearTimeout(n),r()?.hold(0)},t.onclick=t=>{e&&t.detail||r()?.turn(i)}}t.onclick=()=>r()?.replay()}export{e as t};
