@@ -1,0 +1,177 @@
+/* First Captain. One viewport-sized sheet, with separate print and interaction layers.
+   Leave the roster, remote save buttons and Account backdrop to their own layouts. */
+@layer recruitment {
+  #captain-select .cs-print {display:none}
+  body:not(:has(#cloud-panel[open])) #captain-select.cs-new[open]:not(:has(section > button:not([data-create]))) {
+    --u:min(1vw,1.6dvh);
+    --edge:calc(1.08 * var(--u));
+    --cut:calc(1.72 * var(--u));
+    --corners:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));
+    --plaza:min(62.35vw,106dvh);
+    --column:min(40vw,74dvh);
+    --start:calc((100vw - var(--plaza) - var(--column)) / 2 + 4.8 * var(--u));
+    --navy:#10243d;
+    --red:#ca361b;
+    --cream:#ffeac8;
+    --ink:url(./print/first/ink.webp) repeat #10243d;
+    --sheet:url(./print/first/paper.webp) repeat #ffe7c3;
+    --stripe:linear-gradient(90deg,var(--red) 26%,transparent 26% 37%,var(--red) 37% 63%,transparent 63% 74%,var(--red) 74%);
+    position:fixed!important;inset:0!important;
+    display:block!important;isolation:isolate;
+    box-sizing:border-box!important;
+    width:100%!important;height:100dvh!important;max-height:none!important;max-width:none!important;
+    margin:0!important;padding:0!important;
+    border:0!important;box-shadow:none!important;
+    overflow:clip!important;overscroll-behavior:none;
+    background:var(--sheet)!important;
+    color:var(--navy)!important;
+    font-family:'Segoe UI',Arial,sans-serif!important;
+    &::before,&::after {
+      content:""!important;position:absolute!important;
+      z-index:0!important;pointer-events:none;
+      inset:calc(.51 * var(--u))!important;
+      width:auto!important;height:auto!important;
+      background:var(--navy)!important;border:0!important;
+      clip-path:var(--corners)!important;
+    }
+    &::after {
+      inset:calc(.64 * var(--u))!important;
+      background:var(--sheet)!important;
+    }
+    & .cs-print {position:absolute;inset:0;display:block;pointer-events:none;z-index:1}
+    & .cs-print > div {position:absolute;pointer-events:none}
+    & .cs-banner {
+      top:var(--edge);left:var(--edge);right:var(--edge);height:calc(22.3% - var(--edge));
+      background:var(--ink);
+      clip-path:polygon(var(--cut) 0,100% 0,100% 100%,0 100%,0 var(--cut));
+    }
+    & .cs-banner::before{content:"";position:absolute;inset:0 0 0 30.4%;background:url(./print/first/banner.webp) left center/cover no-repeat}
+    & .cs-fold{right:0;top:0;width:calc(7.2 * var(--u));aspect-ratio:114/94;background:url(./print/first/fold.webp) center/contain no-repeat}
+    & .cs-landscape {
+      width:var(--plaza);right:var(--edge);top:23.1%;bottom:2.26%;
+      background:url(./print/first/plaza.webp) left 66%/cover no-repeat;
+      clip-path:polygon(0 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%);
+    }
+    & .cs-mountains{
+      bottom:2.26%;left:var(--edge);width:calc(100% - var(--plaza) - 2 * var(--edge) + 3px);height:19%;
+      background:url(./print/first/mountains.webp) bottom left/contain no-repeat;
+      clip-path:polygon(0 0,100% 0,100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)));
+    }
+    & .cs-post{
+      width:calc(15.56 * var(--u));aspect-ratio:248/182;bottom:7.9%;right:calc(var(--plaza) - 3.65 * var(--u));
+      background:url(./print/first/post.webp) center/contain no-repeat;mix-blend-mode:multiply;
+    }
+    & > section{
+      position:absolute!important;inset:0!important;z-index:2;
+      width:100%!important;height:100%!important;
+      margin:0!important;padding:0!important;transform:none!important;
+      background:none!important;overflow:visible!important;
+    }
+    & > section > * {position:absolute!important;left:var(--start);width:var(--column);margin:0!important;box-sizing:border-box}
+    & .cs-list {display:none}
+    & .cs-brand {
+      top:calc(var(--edge) + .6%)!important;left:3.3vw;width:26.5vw!important;height:calc(22.3% - var(--edge))!important;
+      background:url(./print/first/wordmark.webp) center/contain no-repeat!important;
+    }
+    & .cs-brand > * {opacity:0}
+    & :is(.cs-rule,#cs-title,p,footer,.cs-account,footer small,.cs-release){color:var(--navy)!important;text-shadow:none!important}
+    & .cs-rule {
+      top:27.35%;display:flex!important;align-items:center;height:3%;gap:.8em;padding-left:.28em;
+      font:700 calc(1.45 * var(--u))/1 'Segoe UI',sans-serif!important;letter-spacing:.13em!important;
+    }
+    & .cs-rule:before,& #cs-title:before {
+      content:""!important;display:block;flex:none;width:1.58em;height:.99em!important;background:var(--stripe)!important;clip-path:none!important;box-shadow:none!important;transform:skew(-27deg)
+    }
+    & .cs-rule:after,& footer:after {content:"";height:2px;flex:1;background:var(--navy)!important}
+    & #cs-title {
+      top:33.25%;transform-origin:left center;transform:scale(.945,1.035);height:9%;display:flex;align-items:center;gap:.25em;
+      white-space:nowrap; text-transform:uppercase; text-wrap:nowrap!important;
+      font:400 calc(5.43 * var(--u))/1 IronPoster,sans-serif!important;
+      letter-spacing:-.025em!important;
+    }
+    & #cs-title:before {width:.64em;height:.88em!important;transform:skew(-17deg)}
+    & p {
+      top:44%;left:calc(var(--start) + .65 * var(--u));width:calc(var(--column) - .65 * var(--u));
+      max-width:none!important;font:500 calc(1.56 * var(--u))/1.34 'Segoe UI',Arial,sans-serif!important;
+      text-wrap:wrap!important;letter-spacing:0!important;
+    }
+    & > section > button[data-create] {
+      top:55.5%;width:calc(var(--column) - .35 * var(--u))!important;
+      height:10.6%;min-height:0!important;max-width:none!important;
+      padding:0 calc(2.1 * var(--u)) 0 calc(2 * var(--u))!important;
+      border:none!important;border-radius:0!important;box-shadow:none!important;
+      clip-path:polygon(2.5% 0,94.4% 0,100% 50%,94.4% 100%,0 100%,0 15%)!important;
+      font:400 min(calc(2.92 * var(--u)),4.6dvh)/1.1 IronPoster,sans-serif!important;
+      letter-spacing:.086em!important;text-transform:uppercase;
+      background:url(./print/first/vermilion.webp) repeat #cd3217!important;color:var(--cream)!important;
+    }
+    & [data-create] span:first-child {white-space:nowrap}
+    & [data-create] small {
+      font:500 min(calc(1.48 * var(--u)),2.45dvh)/1.18 'Segoe UI',sans-serif!important;
+      margin:.11em 0 0 .15em;letter-spacing:0!important;
+      text-transform:none!important;color:var(--cream)!important;
+    }
+    & [data-create] span[aria-hidden] {
+      flex:none;width:1.1em;height:.72em;
+      background:var(--cream);text-shadow:none!important;color:transparent!important;font-size:inherit!important;
+      clip-path:polygon(0 44%,84% 44%,62% 10%,68% 2%,100% 50%,68% 98%,62% 90%,84% 56%,0 56%);
+    }
+    & [data-create]:hover {filter:brightness(1.09)}
+    &:has(.cs-account:focus-visible) .cs-account{outline:2px solid currentColor!important}
+    & [data-create]:focus-visible{outline:none!important;box-shadow:inset 0 -3px 0 #902510!important}
+    & footer {
+      top:69.2%;height:4.6%;width:calc(var(--column) - 2.35 * var(--u));gap:calc(1.5 * var(--u));
+      padding-left:calc(.4 * var(--u));
+    }
+    & footer .cs-account{
+      font:400 calc(1.8 * var(--u))/1.1 IronPoster,sans-serif!important;text-transform:uppercase;
+      text-decoration:none!important;letter-spacing:.08em!important;
+      background:transparent!important;border:0!important;border-bottom:calc(.44 * var(--u)) solid var(--red)!important;
+      padding:.34em 0 .1em!important;clip-path:none!important;box-shadow:none!important;
+    }
+    & footer .cs-account:is(:hover,:focus-visible){color:var(--red)!important;outline-color:var(--navy)!important}
+    & footer small {font:600 calc(1.34 * var(--u))/1.15 'Segoe UI',sans-serif!important}
+    & .cs-release {top:76%;left:calc(var(--start) + .42 * var(--u));font:600 calc(1.24 * var(--u))/1.2 'Segoe UI',sans-serif!important;letter-spacing:.13em}
+
+    @media(min-aspect-ratio: 19/10){
+      --column:min(44vw,95dvh);
+      --plaza:min(57vw,125dvh);
+      --start:calc((100vw - var(--plaza) - var(--column))/2 + 5 * var(--u));
+      --u:min(1.05vw,1.94dvh);
+      & .cs-post{bottom:3.5%;width:13vw;max-width:27dvh}
+      & .cs-mountains{height:16%}
+      & .cs-banner{height:calc(22.3% - var(--edge))}
+    }
+    @media(max-height:550px) and (aspect-ratio > 1/1){
+      & #cs-title{font-size:min(5.43vw,10dvh)!important}
+      & .cs-rule{font-size:max(10px,1.5vw)!important}
+      & p{font-size:clamp(10px,1.6vw,3.3dvh)!important;line-height:1.2!important;top:43%}
+      & > section > button[data-create]{height:max(44px,12%);top:55%;font-size:min(3.3vw,5.7dvh)!important}
+      & [data-create] small{font-size:min(1.85vw,3.1dvh)!important}
+      & footer {top:68%;height:11%}
+      & footer .cs-account{font-size:min(2.5vw,4.2dvh)!important;min-height:0!important;position:relative}
+      & footer .cs-account:before{content:"";position:absolute;inset:-9px 0}
+      & footer small{font-size:min(1.8vw,3.3dvh)!important}
+      & .cs-release{top:80%;font-size:min(1.6vw,2.8dvh)!important}
+    }
+    @media(max-aspect-ratio: 6/5){
+      --column:88vw;--start:6vw;--edge:1.6vw;
+      & .cs-banner{height:13%}
+      & .cs-banner:before{left:45%}
+      & .cs-brand{width:40vw!important;height:13%!important;top:var(--edge)!important}
+      & .cs-landscape{left:var(--edge);width:auto;top:calc(13% + 2.3vw);bottom:56%;background-size:cover;background-position:35% 84%;clip-path:none}
+      & .cs-rule{top:47%;font-size:min(3.4vw,2.2dvh)!important}
+      & #cs-title{top:50%;font-size:min(11.7vw,8dvh)!important}
+      & p{top:59.5%;font-size:min(4.15vw,2.65dvh)!important;line-height:1.23!important}
+      & > section > button[data-create]{top:71%;height:10%;font-size:min(7vw,4.9dvh)!important;padding-left:4vw!important}
+      & [data-create] small{font-size:min(3.7vw,2.7dvh)!important}
+      & footer{top:82%;height:6%;gap:3vw}
+      & footer .cs-account{font-size:min(4.6vw,3dvh)!important}
+      & footer small{font-size:min(3.4vw,2dvh)!important}
+      & .cs-release{top:89%;font-size:min(3vw,2dvh)!important}
+      & .cs-post{width:min(29vw,15dvh);right:4%;bottom:2%}
+      & .cs-mountains{width:62%;height:7%;bottom:var(--edge)}
+    }
+  }
+}
+
