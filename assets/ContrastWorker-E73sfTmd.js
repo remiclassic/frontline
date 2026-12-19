@@ -1,0 +1,1 @@
+(function(){let e=null;self.onmessage=({data:t})=>{try{let{width:n,height:r}=t;if(e??=new OffscreenCanvas(n,r).getContext(`2d`,{willReadFrequently:!0}),!e)throw Error(`No offscreen sampling surface`);e.drawImage(t,0,0);let{data:i}=e.getImageData(0,0,n,r);self.postMessage(i,{transfer:[i.buffer]})}catch{self.postMessage(null)}finally{t.close()}}})();
