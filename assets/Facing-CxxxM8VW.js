@@ -1,0 +1,1 @@
+import{n as e}from"./math-Br3PUZMo.js";function t(t,n,r,i,a){let o=e(t,n),s=Math.abs(o),c=Math.max(0,(s-i/a)/i);if(r<=c)return t+Math.sign(o)*i*r;let l=(s-i*c)*Math.exp(-a*(r-c));return t+Math.sign(o)*(s-l)}export{t};
