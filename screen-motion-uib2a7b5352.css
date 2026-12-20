@@ -1,0 +1,77 @@
+/* Animate screen state, never the live HUD, map coordinates or aiming controls.
+   A closed screen relinquishes input immediately, even during its last paint. */
+@layer screenMotion {
+  /* Keep the layout selectors active through the last frame. Native close
+     still owns focus and display, including on browsers without transitions. */
+  dialog[data-exiting]:not([open]) {display:none!important}
+  dialog[data-exiting]::backdrop {pointer-events:none!important}
+  #locker .lk-warning[inert] {pointer-events:none!important}
+  @media (prefers-reduced-motion:no-preference) {
+    body:not(.calm) {
+      & #ui > :is(#menu,#modal,#results,#pause,#command,#mapOverlay),
+      & #wc-shade,
+      & dialog:not(.cs-still,.still) {
+        transition:opacity 130ms ease-out,display 130ms allow-discrete,overlay 130ms allow-discrete!important;
+        &:is(.screen:not(.show),[hidden],dialog:not([open])) {
+          opacity:0!important;
+          interactivity:inert;
+          &, & * {pointer-events:none!important}
+        }
+        @starting-style {
+          &:is(.screen.show,#wc-shade:not([hidden]),dialog[open]) {opacity:0!important}
+        }
+      }
+      & dialog:not(.cs-still,.still)::backdrop {
+        transition:opacity 130ms ease-out,display 130ms allow-discrete,overlay 130ms allow-discrete!important;
+      }
+      & dialog:not([open])::backdrop {opacity:0}
+      @starting-style {
+        & dialog[open]::backdrop {opacity:0}
+      }
+      & #locker .lk-warning, & #vip-stage, & #crown-arena {
+        transition:opacity 130ms ease-out!important;
+        &[inert] {opacity:0}
+        @starting-style {opacity:0}
+      }
+      & dialog:not(.cs-still,.still,#world-map,#opening,#captain-select,#captain-creator,#account-entry),
+      & #locker .lk-warning > [role=alertdialog] {
+        transition-property:opacity,display,overlay,translate!important;
+        transition-duration:130ms!important;
+        transition-behavior:allow-discrete!important;
+        @starting-style {translate:0 7px}
+      }
+      & dialog[data-exiting]:not(.cs-still,.still,#world-map,#opening,#captain-select,#captain-creator,#account-entry),
+      & #locker .lk-warning[inert] > [role=alertdialog] {translate:0 5px}
+
+      /* Avoid translating containers with fixed descendants or interactive maps. */
+      & #menu.show .menu-col,
+      & #pause.show > .box,
+      & #modal.show > #modalBox:not([data-page=battle]),
+      & #results.show > .recap,
+      & #mapOverlay.show > .map-side,
+      & #command.show > .dep-head,
+      & #wc-shade:not([hidden]) #wc-panel > :is(header,.pc-camp),
+      & #modal.show #modalBox[data-page=battle] > .book-heading,
+      & #account-entry[open]:not(.cs-still) .entry-panel,
+      & #matchShop[open] > header {
+        animation:screen-arrival 215ms cubic-bezier(.2,.75,.25,1) backwards!important;
+      }
+
+      & :is(#menu,#pause,#results,#modalBox,#wc-panel,.wc-bar,
+          #command .cmd-col,#mapOverlay .map-side,dialog:not(.cs-still))
+          button:not([draggable=true],.mt-pin) {
+        transition:translate 125ms ease-out,scale 95ms ease-out,
+          background-color 140ms ease-out,color 140ms ease-out,border-color 140ms ease-out!important;
+        @media (hover:hover) and (pointer:fine) {
+          &:enabled:hover {translate:0 -1px}
+        }
+        &:enabled:active {translate:0 1px;scale:.98}
+        &:focus-visible {outline:2px solid #e99b33!important;outline-offset:-3px!important}
+      }
+    }
+  }
+  @keyframes screen-arrival {
+    from {translate:0 9px;opacity:0}
+    to {translate:0 0;opacity:1}
+  }
+}

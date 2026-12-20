@@ -1,0 +1,526 @@
+/* Frontline combat interface. Keep layout, touch targets and team colours under game control. */
+@font-face {
+  font-family: Field;
+  src: url(./atlas/tactical.woff2) format("woff2");
+  font-display: swap;
+  font-weight: 700;
+}
+html body {
+  --signal: #ff5261;
+  --ready: #79f6ce;
+  --glass: #112133e8;
+  --hair: #c6e6f540;
+  --type: Field, "Arial Narrow", sans-serif;
+  --pc-gold: var(--ready);
+  --pc-rule: 1px solid var(--hair);
+  --pc-panel: linear-gradient(130deg, #192f3df5, #0b1826f5);
+  --royal-heading: var(--type);
+  --royal-gold: var(--ready);
+  --royal-rim: inset 0 1px #ffffff21;
+  --royal-glow: none;
+  --royal-action: linear-gradient(100deg, #a6f9de, #67debc);
+  --royal-tile: linear-gradient(115deg, #253b49df, #142637eb);
+}
+html
+  body
+  :is(#captain-select, #cloud-panel, #warcamp, #ui, #matchShop, #locker)
+  :is(button, input, select):focus-visible {
+  outline: 2px solid var(--ready);
+  outline-offset: -3px;
+}
+html
+  body
+  :is(
+    #loading h1,
+    #captain-select h1,
+    #cloud-panel h2,
+    #locker h2,
+    #matchShop h2,
+    #pause h2,
+    #modalBox h2,
+    #results h2,
+    #deploy h2,
+    #menu h1
+  ) {
+  font-family: var(--type);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+  color: #fafaf6;
+  text-shadow: none;
+}
+html body #loading #loadBar {
+  background: var(--ready);
+  box-shadow: 0 0 9px #70f9ce77;
+  border-radius: 0;
+}
+html body #loading :is(.load-crest, #loadText) {
+  color: #dbfff7;
+}
+html body #captain-select:is([open],[data-exiting]) {
+  background:
+    linear-gradient(
+      100deg,
+      #0c1724 5%,
+      #0b1c2bee 33%,
+      #11263750 62%,
+      transparent 90%
+    ),
+    linear-gradient(0deg, #10203488, transparent);
+}
+html #captain-select:is([open],[data-exiting]) .cs-brand {
+  color: #fff;
+  font-family: var(--type);
+  letter-spacing: 0.06em;
+}
+html #captain-select:is([open],[data-exiting]) .cs-brand small {
+  color: var(--ready);
+}
+html #captain-select:is([open],[data-exiting]) .cs-rule {
+  color: #b8dedf;
+  font-weight: 700;
+  font-size: 0.76em;
+}
+html #captain-select:is([open],[data-exiting]) .cs-rule:before {
+  content: "";
+  display: inline-block;
+  width: 1.6em;
+  height: 0.6em;
+  transform: skew(-22deg);
+  background: linear-gradient(
+    90deg,
+    var(--signal) 65%,
+    transparent 65% 75%,
+    var(--signal) 75%
+  );
+}
+html #captain-select:is([open],[data-exiting]) .cs-rule:after {
+  background: linear-gradient(90deg, #a4deea69, transparent);
+}
+html #captain-select:is([open],[data-exiting]) h1 {
+  font: 700 clamp(2.5em, 4.35vw, 4.25em)/0.99 var(--type);
+  letter-spacing: -0.018em;
+  margin: 0.27em 0;
+}
+html #captain-select:is([open],[data-exiting]) p {
+  color: #e4eeee;
+}
+html #captain-select:is([open],[data-exiting]) button {
+  border-radius: 0;
+  color: #eff8f8;
+  border: 1px solid var(--hair);
+  background: #213748d9;
+  font-family: var(--type);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition:
+    background 0.16s,
+    box-shadow 0.16s;
+}
+html #captain-select:is([open],[data-exiting]) button:is(:hover, :focus-visible) {
+  background: #284d57;
+  box-shadow: inset 4px 0 var(--ready);
+  outline-color: var(--ready);
+}
+html #captain-select:is([open],[data-exiting]) button small {
+  color: #bed2de;
+  font-family: var(--font);
+  letter-spacing: 0;
+}
+html #captain-select:is([open],[data-exiting]) button strong,
+html #captain-select:is([open],[data-exiting]) b {
+  color: var(--ready);
+}
+html #captain-select:is([open],[data-exiting]) .cs-account {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--ready);
+  color: var(--ready);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+html #captain-select:is([open],[data-exiting]) button.cs-remove {
+  color: #ff9da4;
+}
+html #captain-select:is([open],[data-exiting]).cs-new button[data-create],
+body:not(.touch) #warcamp #wc-panel .pc-camp button.pc-go {
+  background: linear-gradient(
+    112deg,
+    #ff6670 0 2%,
+    var(--signal) 2% 94%,
+    #fa4055 94%
+  );
+  border: 1px solid #ff8187;
+  color: #100e18;
+  box-shadow: inset 0 0 0 3px #fa4659;
+  outline: 1px solid #edfaff73;
+  outline-offset: 3px;
+  font-family: var(--type);
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+}
+html #captain-select:is([open],[data-exiting]).cs-new [data-create] :is(small, strong) {
+  color: #260e19;
+  font-weight: 700;
+  text-transform: none;
+}
+html #captain-select:is([open],[data-exiting]).cs-new [data-create]:hover,
+body:not(.touch) #warcamp #wc-panel .pc-camp button.pc-go:hover {
+  background: #f6f7ed;
+  box-shadow: inset 5px 0 var(--signal);
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  html body #captain-select:is([open],[data-exiting]) {
+    background: linear-gradient(
+      0deg,
+      #0c1925 12%,
+      #0c1925f7 49%,
+      #0c192538 94%
+    );
+  }
+}
+body:not(.touch) #warcamp #wc-shade:has(#wc-panel > .pc-camp) {
+  background:
+    linear-gradient(115deg, #0b1926 20%, #153047bb, #0b1827e8),
+    url(/warcamp/valley.webp) center/cover;
+}
+html body:not(.touch) #warcamp #wc-panel .pc-camp {
+  color: #f4f8f8;
+  & .pc-head {
+    border-color: var(--hair);
+  }
+  & .pc-head h2,
+  & .pc-brief h3,
+  & .pc-orders h3 {
+    font-family: var(--type);
+    color: #fbf8ef;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  & .pc-head h2 {
+    border-color: var(--hair);
+  }
+  & .pc-brief h3 {
+    font-size: clamp(2em, 4.8vw, 5em);
+    line-height: 0.97;
+  }
+  & .pc-brief p,
+  & .pc-objective {
+    font-family: var(--font);
+    color: #e7f1f4;
+    border-color: var(--hair);
+  }
+  & small {
+    color: var(--ready);
+  }
+  & button,
+  & input {
+    border-radius: 0;
+    border-color: var(--hair);
+    background: #1e384991;
+  }
+  & .pc-tabs button,
+  & .pc-head button {
+    background: none;
+    border-color: transparent;
+    text-transform: uppercase;
+    font: 700 1.13em/1.12 var(--type);
+    letter-spacing: 0.06em;
+  }
+  & .pc-tabs button[aria-pressed="true"] {
+    color: var(--ready);
+    border-bottom: 2px solid;
+    box-shadow: none;
+    background: linear-gradient(transparent, #53ffd426);
+  }
+  & .pc-choices button {
+    background: #0f21307a;
+    border-color: transparent;
+    border-bottom-color: var(--hair);
+  }
+  & .pc-choices button[aria-pressed="true"] {
+    background: linear-gradient(95deg, #a4f7d9, #5ddcbc);
+    color: #0b232d;
+    box-shadow: inset 4px 0 #e1fff5;
+    border-color: transparent;
+  }
+  &
+    button:not(:disabled, [aria-pressed="true"], .pc-go):is(
+      :hover,
+      :focus-visible
+    ) {
+    color: #fff;
+    background: #46768285;
+    border-color: var(--ready);
+    outline-color: var(--ready);
+  }
+  & .pc-scene {
+    border-color: var(--hair);
+  }
+  & .pc-scene:before {
+    background:
+      linear-gradient(90deg, transparent 55%, #08202aa8),
+      linear-gradient(transparent 22%, #08141d7d 56%, #081721f7);
+  }
+  & .pc-orders {
+    background: #0b1e2be0;
+    border-color: var(--hair);
+  }
+  & .pc-captain {
+    border-color: var(--hair);
+  }
+  & .pc-captain .portrait-frame {
+    border: 1px solid var(--ready);
+    border-radius: 0;
+    background: #275660;
+  }
+  & .pc-route {
+    color: #dee9ef;
+  }
+}
+html body #ui :is(#pause .box, #modalBox, #results .panel, #pc-hud-editor),
+html body :is(#cloud-panel, #locker, #matchShop)[open] {
+  --gold: var(--ready);
+  --ivory: #f2f7f8;
+  --faded: #bfd2dc;
+  --lift: linear-gradient(120deg, #203949, #142435);
+  --brass: #7cabb4;
+  color: #ecf7fa;
+  background: var(--pc-panel);
+  border: 1px solid var(--hair);
+  border-radius: 0;
+  border-top: 2px solid var(--ready);
+  box-shadow: 0 14px 60px #0005;
+}
+html #cloud-panel:is([open],[data-exiting]) :is(header, input, button),
+html #ui :is(#pause, #modalBox, #deploy, #results) .btn,
+html #locker:is([open],[data-exiting]) button,
+html #matchShop:is([open],[data-exiting]) button {
+  border-radius: 0;
+}
+html #cloud-panel:is([open],[data-exiting]) header {
+  background: #112334;
+  border-color: var(--hair);
+}
+html #cloud-panel:is([open],[data-exiting]) button,
+html #ui :is(#pause, #modalBox, #deploy, #results) .btn:not(.primary, .danger) {
+  background: #304759;
+  border-color: var(--hair);
+  color: #f3f8ff;
+}
+html #ui :is(#pause, #modalBox, #deploy, #results) .btn.primary,
+html #matchShop:is([open],[data-exiting]) .mc-buy:not(:disabled) {
+  color: #0b202a;
+  background: var(--ready);
+  border-color: #c8ffeb;
+  box-shadow: none;
+}
+html #locker:is([open],[data-exiting]) .lk-tabs,
+html #locker:is([open],[data-exiting]) .lk-tabs button {
+  border-color: var(--hair);
+  color: #dfeef5;
+}
+html #locker:is([open],[data-exiting]) .lk-tabs button[aria-pressed="true"],
+html #ui #modalBox :is(.seg, .lbkinds) button.on,
+html #matchShop:is([open],[data-exiting]) .mc-card.selected {
+  background: #28635d;
+  color: #f3fffc;
+  border-color: var(--ready);
+  box-shadow: inset 0 -2px var(--ready);
+}
+html #matchShop:is([open],[data-exiting]) .mc-card:not(.selected) {
+  background: #3653658c;
+  border: 1px solid #daf5ff2b;
+  color: #eaf5fa;
+}
+html #matchShop:is([open],[data-exiting]) .mc-card:enabled:hover,
+html #ui :is(#pause, #modalBox, #deploy, #results) .btn:enabled:hover {
+  box-shadow: inset 3px 0 var(--ready);
+  filter: brightness(1.22);
+}
+/* Use inherited team colours for the score strips, including accessible palettes. */
+html body #ui #hud .tick-row {
+  background: linear-gradient(90deg, #0b152188, #0c1727e8 40% 60%, #0b152188);
+  border-radius: 0;
+  border-bottom: 1px solid #e5ffff59;
+}
+html body #ui #hud :is(.tick, .hpn, .ammo),
+html #ui #scoreboard .sb h4 {
+  font-family: var(--type);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.035em;
+  text-shadow: 0 2px 4px #0009;
+}
+html body #ui #hud :is(#vitals, #weapon) {
+  border-radius: 0;
+  background: linear-gradient(115deg, #061723df, #122c3aa3);
+  border: 0;
+  border-bottom: 2px solid #d4f1f1a1;
+  box-shadow: none;
+}
+html body #ui #hud #vitals:not(.low) .bar i {
+  background: var(--ready);
+}
+html body #ui #hud #squad .sm {
+  background: linear-gradient(90deg, #112332dc, #0c192690);
+  border-radius: 0;
+}
+html #ui #scoreboard .sb {
+  border-radius: 0;
+  background: #0d1d29db;
+  border: 1px solid var(--hair);
+  border-top: 2px solid var(--friend);
+}
+html #ui #scoreboard .sb + .sb {
+  border-top-color: var(--enemy);
+}
+html #ui #scoreboard .sb tbody {
+  background: color-mix(in srgb, var(--friend) 16%, transparent);
+}
+html #ui #scoreboard .sb + .sb tbody {
+  background: color-mix(in srgb, var(--enemy) 16%, transparent);
+}
+html #ui #scoreboard .sb tr.me {
+  background: #f0fbff24;
+}
+html body #abilityBar .ability-row {
+  background: linear-gradient(0deg, #091725b8, #09172566);
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+}
+html body #abilityBar .ability {
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(0deg, var(--wash), #0b1827b0);
+  border: 0;
+  border-bottom: 3px solid var(--rim);
+}
+html body #abilityBar .ability:not(.spent, .live, .power, .pressed) {
+  --ink: #ecfffa;
+  --wash: #183839a6;
+  --rim: var(--ready);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #captain-select:is([open],[data-exiting]) > section,
+  .pc-camp .pc-brief,
+  #locker:is([open],[data-exiting]) .lk-tabs {
+    animation: brief-in 0.24s ease-out;
+  }
+  @keyframes brief-in {
+    from {
+      opacity: 0.4;
+      translate: 0 8px;
+    }
+  }
+}
+html body #warcamp #wc-panel[data-page="march"] {
+  & #wc-title {
+    font-family: var(--type);
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: #f7fcff;
+  }
+  & .march-kicker,
+  & p strong {
+    color: var(--ready);
+  }
+  & .march-art {
+    border-radius: 0;
+    border-color: var(--hair);
+  }
+  & button {
+    border-radius: 0;
+    box-shadow: none;
+    color: #eaf7fa;
+    background: #142a39db;
+    border-color: #bbdfec55;
+  }
+  & button[aria-pressed="true"] {
+    background: linear-gradient(105deg, #257364db, #144343cc);
+    border-color: var(--ready);
+    box-shadow: inset 0 -3px var(--ready);
+  }
+  & button[aria-pressed="true"] .march-art {
+    box-shadow: none;
+    border-color: var(--ready);
+  }
+  & .march-roles small {
+    color: #bceadf;
+  }
+  & button.march-play {
+    background: var(--signal);
+    border-color: #ff8e95;
+    color: #1a0d15;
+    font-family: var(--type);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  & button.march-play span {
+    color: inherit;
+  }
+  & button:enabled:is(:hover, :focus-visible) {
+    border-color: #f0fffc;
+    box-shadow: inset 3px 0 var(--ready);
+  }
+}
+html body #locker:is([open],[data-exiting]) button[aria-pressed="true"] {
+  background: #205451;
+  color: #eefff8;
+  border-color: #73edca;
+}
+html body #locker:is([open],[data-exiting]) button.lk-gold {
+  background: var(--ready);
+  color: #10232c;
+  border-color: #a2ecda;
+  text-shadow: none;
+}
+html #ui #deploy {
+  background: linear-gradient(125deg, #091929f0, #142d3ec4);
+}
+html #ui #deploy :is(.dep-left, .dep-right, .dep-center, #deployView) {
+  background: #091926cf;
+  border: 1px solid var(--hair);
+  border-radius: 0;
+}
+html #ui #deploy .dep-head .mode {
+  color: var(--ready);
+}
+html #ui #deploy #deployView button[aria-pressed="true"] {
+  border-radius: 0;
+  color: #effffa;
+  background: #24544e;
+  border-color: var(--ready);
+}
+html body:not(.touch) #warcamp #wc-panel .pc-camp .pc-orders button.pc-go {
+  background: #ff5966;
+  color: #180e17;
+  border-color: #ff969d;
+  box-shadow: inset 0 0 0 2px #fa4757;
+}
+html
+  body:not(.touch)
+  #warcamp
+  #wc-panel
+  .pc-camp
+  .pc-orders
+  button.pc-go:enabled:hover {
+  background: #f9fff9;
+  box-shadow: inset 4px 0 var(--signal);
+}
+html body #warcamp #wc-hud .wc-bar button.gold {
+  background: var(--ready);
+  color: #10202c;
+  border-radius: 0;
+  border-color: #b6fff1;
+}
+html
+  body
+  #warcamp
+  #wc-panel
+  .march-brief
+  :is(.march-kicker, #wc-title, p, .march-roles, .march-play, .march-links) {
+  animation-fill-mode: none;
+  animation-delay: 0s;
+}
