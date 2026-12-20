@@ -49,7 +49,7 @@ export class Wildlife {
   private autumn=MAP.season?MAP.season==='Autumn':autumnWoods(MAP.id);
   private camp:CampLife;
   private readonly rays=new SkyRays(MAP);
-  get skyRayPosition(){ return this.rays.mesh.visible?this.rays.mesh.position:undefined; }
+  get skyRayPosition(){ return this.rays.flyby.visible?this.rays.flyby.position:this.rays.mesh.visible?this.rays.mesh.position:undefined; }
   private sails:THREE.Object3D[];
   private hands:THREE.Object3D[];
   private wings:THREE.InstancedMesh;
@@ -72,7 +72,7 @@ export class Wildlife {
   constructor(scene:THREE.Scene,world:THREE.Group,private terrain:Terrain,private lamps:Lamp[],veg?:VegLod) {
     const random=mulberry32(MAP.terrain.seed^0x36a4);
     this.root.name='Camp life and wildlife';
-    this.root.add(this.rays.mesh);
+    this.root.add(this.rays.mesh,this.rays.flyby);
     scene.add(this.root);
     this.camp=new CampLife(this.root,terrain);
     this.sails=world.children.filter(m=>Number.isFinite(m.userData.spinSpeed));

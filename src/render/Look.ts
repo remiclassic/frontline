@@ -322,7 +322,8 @@ const skyColor = Fn(([dir]: [any]) => {
     .mul(LOOK.sunVis).mul(LOOK.night.mul(-.82).add(1));
   let col: any = grad.add(LOOK.sunCol.mul(glow));
   const lunar = smoothstep(.62,.96,LOOK.night);
-  const disc = smoothstep(0.99924, 0.99938, sd).mul(LOOK.sunVis).mul(lunar.oneMinus());
+  // Fade the solar disc completely before revealing the larger lunar disc.
+  const disc = smoothstep(0.99924, 0.99938, sd).mul(LOOK.sunVis).mul(smoothstep(.42,.62,LOOK.night).oneMinus());
   col = mix(col, LOOK.sunCol.mul(5.6).add(1.8), disc);
   // Stereographic projection keeps pinpoints round down to the horizon.
   const stars = texture(NOISE_TEX, dir.xz.div(max(y, 0).add(1)).mul(3.4));

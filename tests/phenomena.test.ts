@@ -113,17 +113,30 @@ it('cycles only eligible events without repeating and resets cleanly between reg
   expect(cycle()).not.toContain('starfall');
 });
 
-it('places the shadow under the flight path and restores the ordinary orbit',()=>{
+it('keeps the flyby moving forward through fade-out without disturbing the orbit',()=>{
   const {camera,tick,events}=setup();
   const rays=new SkyRays(MAPS.valley);
   events.request('migration',.5);
   tick(0);
   rays.update(0,camera.position,true);
-  expect(rays.mesh.position.z).toBeCloseTo(-147);
-  expect(rays.mesh.position.y).toBeCloseTo(84);
+  expect(rays.flyby.position.z).toBeCloseTo(-147);
+  expect(rays.flyby.position.y).toBeCloseTo(84);
   expect(LOOK.rayShadow.value.z).toBeCloseTo(1);
-  tick(30);
-  rays.update(1,camera.position,true);
+  const orbit=rays.mesh.position.clone();
+  let x=rays.flyby.position.x;
+  for(let i=0;i<134;i++){
+    tick(.1);
+    rays.update(.1,camera.position,true);
+    expect(rays.flyby.visible).toBe(true);
+    expect(rays.flyby.position.x).toBeGreaterThan(x);
+    expect(rays.mesh.position.distanceTo(orbit)).toBeLessThan(3);
+    orbit.copy(rays.mesh.position);
+    x=rays.flyby.position.x;
+  }
+  tick(.2);
+  rays.update(.2,camera.position,true);
+  expect(rays.flyby.visible).toBe(false);
+  expect(rays.mesh.position.distanceTo(orbit)).toBeLessThan(6);
   expect(rays.mesh.scale.x).toBe(29);
   rays.dispose();
 });

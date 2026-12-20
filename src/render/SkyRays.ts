@@ -16,6 +16,7 @@ const family = [
 
 export class SkyRays {
   readonly mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicNodeMaterial>;
+  readonly flyby:SkyRays["mesh"];
   private readonly clock=uniform(0);
   private readonly start:number;
   private readonly parallax:number;
@@ -66,12 +67,25 @@ export class SkyRays {
     this.mesh.renderOrder=7;
     this.mesh.scale.setScalar(29);
     this.mesh.visible=false;
+
+    // Share the geometry and wing animation, but let the passing family
+    // keep its own course while the distant family continues its orbit.
+    const pass=new THREE.MeshBasicNodeMaterial({fog:false,alphaHash:true});
+    pass.positionNode=m.positionNode;
+    pass.colorNode=m.colorNode;
+    pass.opacityNode=LOOK.crossing;
+    this.flyby=new THREE.Mesh(g,pass);
+    this.flyby.name='Sky ray flyby';
+    this.flyby.renderOrder=7;
+    this.flyby.scale.setScalar(39);
+    this.flyby.visible=false;
   }
 
   update(dt:number,eye:THREE.Vector3,enabled:boolean){
     // Hide opaque silhouettes in dense fog but keep the migration in sync
     // when the view clears.
     this.mesh.visible=enabled && LOOK.fogHeight.value>.25;
+    this.flyby.visible=this.mesh.visible && LOOK.crossing.value>0;
     if(!enabled)return;
     const t=this.clock.value+=dt, a=this.start+t*.035;
     const r=436+Math.sin(t*.061)*43;
@@ -79,23 +93,19 @@ export class SkyRays {
     const drift=1-this.parallax;
     this.mesh.position.set(eye.x*drift+Math.sin(a)*r,eye.y*drift+height,eye.z*drift-Math.cos(a)*r);
     this.mesh.rotation.set(-.34+.29*Math.sin(t*.31),-a+.16*Math.cos(t*.061),.16*Math.cos(t*.103),'YXZ');
-    const k=LOOK.crossing.value;
-    this.mesh.scale.setScalar(29+10*k);
-    if(k>0){
-      const p=this.mesh.position, f=LOOK.flight.value;
-      p.x+=(f.x-p.x)*k;
-      p.y+=(f.y-p.y)*k;
-      p.z+=(f.z-p.z)*k;
-      const angle=f.w-this.mesh.rotation.y;
-      this.mesh.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*k;
+    if(this.flyby.visible){
+      const p=this.flyby.position, f=LOOK.flight.value;
+      p.set(f.x,f.y,f.z);
+      this.flyby.rotation.set(this.mesh.rotation.x,f.w,this.mesh.rotation.z,'YXZ');
       const sun=LOOK.sunDir.value, reach=(p.y-LOOK.fogBase.value)/Math.max(.42,sun.y);
       LOOK.rayShadow.value.set(p.x-sun.x*reach,p.z-sun.z*reach,
-        Math.cos(this.mesh.rotation.y),-Math.sin(this.mesh.rotation.y));
+        Math.cos(f.w),-Math.sin(f.w));
     }
   }
 
   dispose(){
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
+    this.flyby.material.dispose();
   }
 }
