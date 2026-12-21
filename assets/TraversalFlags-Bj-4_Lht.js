@@ -1,0 +1,1 @@
+import{r as e}from"./Traits-CvhVZsAt.js";function t(){return!1}function n(){return!!e()}function r(){if(e())return!0;if(!n()||![`localhost`,`127.0.0.1`,`[::1]`].includes(location.hostname))return!1;let r=new URLSearchParams(location.search);return t()||r.has(`mastery`)&&!r.has(`gateQA`)&&!r.has(`browserHostQA`)}export{n,r as t};
