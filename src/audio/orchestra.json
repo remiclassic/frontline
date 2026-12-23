@@ -1,0 +1,19 @@
+{
+  "bass": {"offset": 0.0, "length": 5, "pitches": [31, 38], "takes": 1},
+  "cello": {"offset": 10.0, "length": 5, "pitches": [36, 43, 50, 57, 64], "takes": 1},
+  "viola": {"offset": 35.0, "length": 5, "pitches": [55, 62, 69], "takes": 1},
+  "violin": {"offset": 50.0, "length": 5, "pitches": [62, 69, 76], "takes": 1},
+  "spiccato": {"offset": 65.0, "length": 1, "pitches": [40, 47, 53, 60.1], "takes": 2},
+  "horn": {"offset": 73.0, "length": 4, "pitches": [50, 57, 60], "takes": 1},
+  "brass": {"offset": 85.0, "length": 4, "pitches": [41, 50], "takes": 1},
+  "harp": {"offset": 93.0, "length": 3.5, "pitches": [37.94, 44.93, 51.95, 58.94, 61.95, 64.98, 68.93], "takes": 1},
+  "clarinet": {"offset": 117.5, "length": 4, "pitches": [53, 62], "takes": 1},
+  "flute": {"offset": 125.5, "length": 4, "pitches": [64, 69], "takes": 1},
+  "drum": {"offset": 133.5, "length": 2, "pitches": [36], "takes": 2},
+  "frame": {"offset": 137.5, "length": 1.25, "pitches": [48], "takes": 2},
+  "tenor": {"offset": 140.0, "length": 1.25, "pitches": [48], "takes": 2},
+  "snare": {"offset": 142.5, "length": 0.75, "pitches": [48], "takes": 2},
+  "cymbal": {"offset": 144.0, "length": 4, "pitches": [60], "takes": 1},
+  "swell": {"offset": 148.0, "length": 5, "pitches": [60], "takes": 1},
+  "gong": {"offset": 153.0, "length": 5, "pitches": [60], "takes": 1}
+}

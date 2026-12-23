@@ -1,0 +1,28 @@
+#live-party .lc-directory{margin:14px 0;padding:14px;border:1px solid #677470;border-radius:12px;background:linear-gradient(135deg,#172d36,#111e28)}
+#live-party .sb-heading,#live-party .sb-tabs,#live-party .sb-actions,.lc-directory nav,.lc-talk form{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#live-party .sb-heading{justify-content:space-between;margin-bottom:10px}
+#live-party .sb-heading h3{margin:0;color:#ffe2ac}
+#live-party .lc-directory :is(.sb-heading,.sb-tabs,.sb-actions) button,#live-party .lc-talk button{display:inline-block;width:auto;margin:0;padding:9px 11px;font-size:13px}
+#live-party .lc-directory .sb-tabs button{border-color:transparent;background:#14222c;color:#c7d8de}
+#live-party .lc-directory .sb-tabs [aria-pressed=true],#live-party .lc-directory .sb-actions button:first-child{border-color:#e6c182;color:#ffe6b3;background:#604020}
+#live-party .lc-directory .sb-search{box-sizing:border-box;width:100%;margin:12px 0}
+#live-party .lc-directory label{display:block;margin-block:12px;font-size:14px}
+#live-party .lc-directory [type=checkbox]{width:auto}
+.sb-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;overflow-wrap:anywhere}
+.sb-cards article{display:grid;gap:6px;padding:12px;background:#0b1820;border-left:3px solid #74b7d8;border-radius:6px}
+.sb-cards [data-type=Official]{border-color:#7ad0a9}
+.sb-cards [data-type="Player hosted"]{border-color:#c59aff}
+.sb-cards span,.lc-talk ol{font-size:14px;color:#deebee}
+.sb-cards small,.lc-directory nav a{color:#bad4dc}
+.sb-cards small:first-child{text-transform:uppercase;letter-spacing:.1em}
+.lc-directory nav a{padding:8px}
+.lc-talk ol{list-style:none;overflow:auto;max-height:12em;overflow-wrap:anywhere;padding:0}
+.lc-talk input{min-width:0;flex:1}
+@media(max-width:550px){#live-party .lc-directory{padding:9px}#live-party .lc-directory :is(.sb-tabs,.sb-actions) button{min-height:44px}}
+
+#live-party .server-owner{display:grid;gap:10px;margin:12px 0;padding:16px;background:#101c23;border:1px solid #48606b;border-radius:8px}
+#live-party .server-owner :is(article,div:not(:empty)){display:grid;gap:8px;overflow-wrap:anywhere;min-width:0}
+#live-party .server-owner article{border-left:3px solid #72c6ae;padding:12px;background:#172933}
+#live-party .server-owner label:not([hidden]){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#live-party .server-owner input:not([type=checkbox]){min-width:0;width:100%;box-sizing:border-box}
+#live-party .server-owner output{color:#ffe195}

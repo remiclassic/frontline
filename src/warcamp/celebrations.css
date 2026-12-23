@@ -1,0 +1,32 @@
+.wc-moves{container-type:inline-size}
+.wc-move-balance,.wc-move-action{display:flex;align-items:center;gap:.5em}
+.wc-move-balance{color:#ffda88;font-variant-numeric:tabular-nums}
+.wc-move-balance span{margin-left:auto;font-size:.94em;color:#e4d5c2}
+.wc-moves .laurels{width:1.4em;height:1.4em;filter:drop-shadow(0 .1em .15em #100916)}
+.wc-move-cast,.wc-move-list,.wc-move-classics{display:grid;gap:.45em}
+.wc-move-cast{grid-template-columns:repeat(8,minmax(0,1fr));margin-top:.9em}
+#warcamp .wc-move-cast button{padding:.34em 0;min-height:42px}
+#warcamp .wc-move-cast .portrait-frame{--face-size:clamp(2em,9cqw,3.2em)}
+#warcamp .wc-move-cast [aria-pressed=true] .portrait-frame{border-color:#ffda7f;box-shadow:0 0 .58em #ffbf56ad}
+#wc-panel .wc-moves h3{margin:.7em 0 .42em;text-transform:capitalize}
+#warcamp .wc-move-list button{gap:.8em;min-height:3.15em;justify-content:flex-start;text-align:left}
+.wc-move-list button>svg{width:1.62em;height:1.62em;color:#ffda94}
+#wc-panel .wc-move-list small{display:flex;align-items:center;gap:.35em;font-size:.9em;margin:0 0 0 auto;color:#ffdf99}
+#wc-panel .wc-moves .worn small,#wc-panel .wc-move-action strong{color:#a8eac3}
+.wc-move-action{justify-content:space-between;min-height:4.8em;margin-top:.68em;padding:.7em .9em;background:#14131b9c;border:1px solid #99744887;border-radius:.55em;line-height:1.36}
+.wc-move-action>div{flex:1;color:#eadcc9}
+#wc-panel .wc-move-action small{max-width:45%;margin:0;text-align:right;color:#ffda94}
+#warcamp .wc-move-action button{min-height:44px}
+.wc-move-classics{grid-template-columns:repeat(4,minmax(0,1fr))}
+#warcamp .wc-move-classics button{display:block;padding:.65em .3em;text-align:center;font-size:.93em}
+#wc-panel[data-page=celebrations] .wc-showcase .wc-fitrow{padding:.24em;background:#15121cdb;border-radius:.75em;border:1px solid #b38d50}
+#warcamp .wc-showcase button[data-camp="fit:replay"]{color:#ffdb88;border-color:#b38d50}
+@container (max-width:27em){
+  .wc-move-action{flex-direction:column;align-items:stretch;text-align:center}
+  #wc-panel .wc-move-action small{max-width:none;text-align:center}
+  .wc-move-cast{gap:.22em}
+  .wc-move-classics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:20em){
+  .wc-move-cast{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

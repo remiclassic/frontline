@@ -1,0 +1,641 @@
+/* Keep tactical team, rarity and health variables under game control. */
+@font-face {
+  font-family: IronPoster;
+  src: url(./atlas/anton.woff2);
+  font-display: swap;
+}
+html body {
+  --navy: #0c2138;
+  --paper: #ffedc7;
+  --vermilion: #bd321b;
+  --sea: #106864;
+  --engraving: repeating-linear-gradient(
+    132deg,
+    #021a3308 0 1px,
+    transparent 1px 4px
+  );
+  --stock:
+    var(--engraving), linear-gradient(100deg, #eed4a3, #fff1d2 45%, #f5deb3);
+  --ribbon: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  --cut: polygon(
+    0 8px,
+    8px 0,
+    100% 0,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    0 100%
+  );
+  --arrow: polygon(
+    0 8px,
+    8px 0,
+    calc(100% - 14px) 0,
+    100% 50%,
+    calc(100% - 14px) 100%,
+    0 100%
+  );
+  --royal-heading: IronPoster, Field, sans-serif;
+  --royal-panel: linear-gradient(118deg, #142e47, #091b2e);
+  --royal-tile: linear-gradient(120deg, #1b3951, #10253d);
+  --royal-action: linear-gradient(110deg, #c83b21, #ad2715);
+  --royal-active: linear-gradient(115deg, #116c68, #0b504f);
+  --royal-text: var(--paper);
+  --royal-gold: #ffcd88;
+  --pc-gold: var(--paper);
+  --bg: #091d32f5;
+  --bg2: #16334af7;
+  --surface-solid: #10273e;
+  --field: #07192c;
+  --line: #f9dda941;
+  --line2: #f9dda98c;
+  --glass: #0b2035f7;
+  --hair: #ffedc657;
+  --pc-panel: var(--royal-panel);
+  --signal: #ff6041;
+  --ready: #50f5db;
+}
+html
+  body
+  :is(
+    #ui,
+    #warcamp,
+    #captain-select,
+    #cloud-panel,
+    #locker,
+    #matchShop,
+    #cs-delete,
+    dialog
+  )
+  :is(h1, h2, #wc-title, .pc-head, .lk-title),
+html body .iron-error h1 {
+  font-family: var(--royal-heading) !important;
+  font-weight: 400 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.018em;
+  text-shadow: none;
+}
+html
+  body
+  :is(#ui, #warcamp, dialog, #locker, #matchShop)
+  :is(
+    h3,
+    h4,
+    kbd,
+    .wc-kicker,
+    .pc-tabs button,
+    .lk-tabs button,
+    .btn,
+    .ghost,
+    .gold
+  ) {
+  font-family: Field, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+}
+html
+  body
+  :is(#ui, #warcamp, dialog, #locker, #matchShop)
+  :is(
+    .panel,
+    .box,
+    .modal-box,
+    .pc-scene,
+    .sb,
+    .mc-card,
+    input,
+    select,
+    textarea,
+    kbd,
+    .btn,
+    .ghost,
+    .gold,
+    .card,
+    .mtile
+  ) {
+  border-radius: 2px;
+}
+html
+  body
+  :is(#ui, #warcamp, dialog, #locker, #matchShop)
+  :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #ffde8d !important;
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 5px #091a2f;
+}
+html
+  body
+  :is(#ui, #warcamp, #locker, #matchShop, dialog)
+  :is(
+    .panel.box,
+    #modalBox,
+    .sb,
+    #wc-panel,
+    .dep-left,
+    .dep-right,
+    .pc-orders,
+    .pc-route,
+    .pc-objective,
+    .pc-captain
+  ),
+html body :is(#cloud-panel, #cs-delete, .iron-error > div) {
+  background: var(--royal-panel);
+  border: 1px solid #d6bd8e;
+  box-shadow:
+    inset 0 0 0 3px #0a1d30,
+    inset 0 0 0 4px #eed4a342,
+    0 7px 20px #06122669;
+  color: var(--paper);
+  border-radius: 0;
+}
+html
+  body
+  :is(
+    #modalBox,
+    #wc-panel,
+    #locker,
+    #matchShop,
+    #cloud-panel,
+    #pause,
+    #results,
+    #deploy,
+    #mapOverlay
+  )
+  :is(h2, h3)::before,
+html body #train > h3::before {
+  content: "/// ";
+  color: #f46743;
+  letter-spacing: -0.06em;
+  margin-right: 0.22em;
+}
+html
+  body
+  :is(#modalBox, #wc-panel, #locker, #matchShop, #cloud-panel, #pause, #deploy)
+  :is(.seg, .tabs, .lk-tabs, .pc-tabs, .lbkinds, .wc-index)
+  button:is(
+    .on,
+    .sel,
+    .selected,
+    [aria-selected="true"],
+    [aria-pressed="true"]
+  ) {
+  background: var(--sea);
+  color: white;
+  box-shadow: inset 4px 0 #ffdc95;
+}
+html
+  body
+  :is(
+    #captain-select:is([open],[data-exiting]),
+    #ui,
+    #warcamp,
+    #cloud-panel,
+    #locker,
+    #matchShop,
+    #cs-delete
+  )
+  :is(
+    .btn.primary,
+    .mbtn.primary,
+    .deploy-btn:not(:disabled),
+    .mc-buy:not(:disabled),
+    .march-play,
+    .pc-go,
+    .lk-gold,
+    .mc-deploy,
+    button[data-create],
+    button[data-camp="command"],
+    button.gold:not(:disabled)
+  ),
+html body .iron-error button {
+  background: var(--engraving), var(--royal-action) !important;
+  color: #fff3d6 !important;
+  border: 0;
+  clip-path: var(--arrow);
+  font-family: Field, sans-serif;
+  text-transform: uppercase;
+  text-shadow: 0 1px #631400;
+  border-radius: 0;
+}
+html body #captain-select:is([open],[data-exiting]).cs-new [data-create] :is(strong, small),
+html body #ui #menu .mbtn.primary :is(b, i, svg) {
+  color: #fff3d6;
+}
+html body :is(#warcamp, #ui, dialog) :is(kbd, .cs-account),
+html body #warcamp #wc-hud :is(#wc-world, #wc-mouse, .wc-bar button),
+html body #ui #menu .mtile {
+  background: var(--stock);
+  color: var(--navy);
+  border: 1px solid #ae9062;
+  box-shadow: 0 3px 0 #09162775;
+  border-radius: 2px;
+  text-shadow: none;
+}
+html body #ui #menu .mtile {
+  clip-path: var(--cut);
+}
+html body #ui #menu .mtile :is(b, i, svg) {
+  color: var(--navy);
+  text-shadow: none;
+}
+html body #menu :is(.mtile, .mbtn) b {
+  font:
+    700 1.18em/1.07 Field,
+    sans-serif;
+  text-transform: uppercase;
+}
+html body #ui #menu .mtile i {
+  font-style: normal;
+}
+html
+  body
+  :is(#captain-select:is([open],[data-exiting]), #ui, #warcamp, dialog)
+  :is(.ghost, .mtile, .mbtn, .btn, .gold, .pc-go, [data-create]):enabled:hover {
+  filter: brightness(1.12);
+  box-shadow: inset 5px 0 #e94825;
+}
+html body #ui #menu .mtile:is(:hover, :focus-visible),
+html body #ui #menu .mtile:is(:hover, :focus-visible) :is(b, i, svg) {
+  background: var(--sea);
+  color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.calm) #menu :is(.mbtn, .mtile) {
+    transition:
+      translate 0.14s,
+      filter 0.16s;
+  }
+  body:not(.calm) #menu .mtile:hover {
+    translate: 0 -2px;
+  }
+}
+html body #captain-select:is([open],[data-exiting]) {
+  background:
+    linear-gradient(93deg, #091f36 0%, #0b2138ec 32%, #0c213820 78%),
+    url(./atlas/warcamp.webp) center/cover;
+}
+html body #captain-select:is([open],[data-exiting]) :is(.cs-rule, .cs-brand small, h1),
+html body #ui #menu .logo :is(h1, p),
+html body #loading :is(h1, .sub, #loadText) {
+  color: var(--paper);
+}
+html
+  body
+  #captain-select:is([open],[data-exiting])
+  .cs-list
+  button:not(.cs-remove):not([data-create]) {
+  background: var(--stock);
+  color: var(--navy);
+  clip-path: var(--cut);
+}
+html
+  body
+  #captain-select:is([open],[data-exiting])
+  .cs-list
+  button:not(.cs-remove):not([data-create])
+  :is(strong, small) {
+  color: inherit;
+}
+html body #loading,
+html body .iron-error {
+  background:
+    linear-gradient(90deg, #071c33ec, #071c33a3, #071c33ec),
+    url(./warcamp/valley.webp) center/cover !important;
+}
+html body #loading #loadBar {
+  background: #fa5636;
+  box-shadow: none;
+}
+html body #menu .logo p {
+  font:
+    700 1.05em Field,
+    sans-serif;
+  letter-spacing: 0.35em;
+}
+.dispatch-art {
+  display: none;
+}
+@media (min-width: 1250px) and (min-height: 700px) {
+  #menu .dispatch-art {
+    display: block;
+    position: fixed;
+    right: 1.5vw;
+    bottom: 4vh;
+    width: 20vw;
+    pointer-events: none;
+    filter: drop-shadow(0 5px 6px #0a19267a);
+  }
+}
+html
+  body
+  #ui
+  #hud
+  :is(
+    .tick-row,
+    #vitals,
+    #weapon,
+    #squad .sm,
+    #prompt,
+    #vehHud,
+    #abilityBar .ability
+  ),
+html body #ui :is(#toast b:not(:empty), #specName) {
+  background: #081e35f7;
+  border: 1px solid #ffebc0;
+  color: var(--paper);
+  border-radius: 1px;
+  box-shadow: 0 2px 2px #0013298c;
+  text-shadow: none;
+  font-family: Field, sans-serif;
+}
+html body #ui #hud :is(#squad .sm, #prompt, .tick-row) {
+  clip-path: var(--cut);
+}
+html
+  body
+  #ui
+  #hud
+  :is(#prompt, #timer, #clsName, #squad .sm, .ammo, .hpn, #medline, #wname) {
+  font-family: Field, sans-serif;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+html body #ui #hud #timer {
+  background: #081c31;
+  color: var(--paper);
+  clip-path: var(--ribbon);
+  padding-inline: 1.35em;
+}
+html body #ui #hud #minimap {
+  border: 3px double var(--paper);
+  outline: 2px solid #0d243c;
+  border-radius: 5%;
+  background: #0c2037;
+}
+html body #ui #hud #compass {
+  filter: drop-shadow(0 1px 1px #061525) drop-shadow(0 0 1px #061525);
+}
+html body #ui #hud #train:not(:has(.parkour-panel)) {
+  background: var(--stock);
+  color: var(--navy);
+  --dim: var(--navy);
+  --text: var(--navy);
+  border: 4px double var(--navy);
+  box-shadow: 0 2px 5px #0004;
+  text-shadow: none;
+}
+html body #ui #hud #train:not(:has(.parkour-panel)) :is(h3, .dt, p) {
+  color: var(--navy);
+  text-shadow: none;
+}
+html body #ui #hud #train > h3 {
+  border-bottom: 1px solid #122339;
+  padding-bottom: 4px;
+}
+html body #ui #hud #train .dt {
+  font-family: Field, sans-serif;
+  letter-spacing: 0.02em;
+}
+#fieldPortrait {
+  display: none;
+}
+@media (min-width: 1100px) and (min-height: 650px) {
+  html body:not(.touch) #ui #hud #vitals:has(#fieldPortrait:not([hidden])) {
+    padding-left: 76px;
+    width: 310px;
+  }
+  body:not(.touch) #fieldPortrait:not([hidden]) {
+    display: block;
+    float: left;
+    width: 62px;
+    height: 62px;
+    margin-left: -70px;
+    background: var(--stock);
+    border: 2px solid var(--paper);
+    border-radius: 50%;
+    object-fit: cover;
+  }
+}
+html body #ui #scoreboard .sb th {
+  background: var(--stock);
+  color: var(--navy);
+  font:
+    700 1.15em Field,
+    sans-serif;
+  text-transform: uppercase;
+}
+html body #ui #scoreboard .sb tr.me {
+  background: #12625e;
+  color: white;
+}
+html body #ui #results h2 {
+  border-block: 3px double currentColor;
+  padding-block: 0.15em;
+}
+@media (prefers-contrast: more) {
+  html body {
+    --bg: #051326;
+    --bg2: #0d213a;
+    --dim: #fff;
+    --line: #ffe6ac;
+  }
+  html body #ui #hud :is(#weapon, #vitals, .tick-row, #prompt) {
+    background: #001020;
+    border: 2px solid white;
+  }
+}
+
+html body #ui #hud #train:not(:has(.parkour-panel)) > div {
+  color: var(--navy);
+  text-shadow: none;
+}
+html body #ui #hud #train > h3 span {
+  float: right;
+}
+html body #ui #hud #train > div:before {
+  border-color: #654826;
+}
+html body #ui #hud #train > div.ok {
+  color: #075d52;
+}
+html body #ui #hud #train > div.cur {
+  font-weight: 800;
+}
+html body #ui #hud #train > div.cur:before {
+  background: #bd321b;
+}
+html
+  body
+  #ui
+  #hud[data-light="night"]
+  :is(#vitals, #weapon, .tick-row, #squad .sm, #prompt, #abilityBar .ability) {
+  background: #061629df;
+  border-color: #e4cd99b0;
+  box-shadow: 0 1px 3px #0009;
+}
+html
+  body
+  #ui
+  #hud[data-light="day"]
+  :is(#prompt, #squad .sm, #weapon, #vitals) {
+  background: #081c32;
+  border-color: #fff0cd;
+}
+html body #ui #hud[data-light="day"] :is(#compass, #markers) {
+  text-shadow:
+    1px 1px #05172a,
+    -1px -1px #05172a,
+    0 1px 3px black;
+}
+html
+  body
+  #ui
+  #modalBox
+  .nb-book
+  :is(.nb-top, .nb-content, .nb-entry:not(.active):not(.current)),
+html body #ui #modalBox[data-page="story"] {
+  background-color: var(--navy);
+}
+html body #ui #modalBox .nb-book :is(.nb-top, .nb-entry) strong {
+  font:
+    700 1.2em Field,
+    sans-serif;
+  text-transform: uppercase;
+}
+html body #ui #modalBox :is(.nb-button.nb-primary, .tg-root .tg-main),
+html body #ui #menu .mtile[data-act="ops"]:hover {
+  background: var(--royal-action);
+  color: var(--paper);
+  clip-path: var(--arrow);
+  font-family: Field, sans-serif;
+  text-transform: uppercase;
+}
+html body #ui #menu .mtile[data-act="ops"]:not(:hover):not(:focus-visible) {
+  background: var(--stock);
+}
+html body #ui #menu .mtile :is(svg, path) {
+  filter: none;
+}
+html body #ui #modalBox button[data-act="close"],
+html body #ui #modalBox button[data-act="back"] {
+  background: var(--navy);
+  color: var(--paper);
+}
+html body #ui #modalBox :is(.tg-main, .tg-main b) {
+  color: var(--paper);
+}
+
+html body #ui #menu .menu-col {
+  isolation: isolate;
+}
+html body #ui #menu .dispatch-art {
+  position: fixed;
+  z-index: -1;
+}
+html
+  body
+  #warcamp
+  #wc-hud
+  :is(
+    #wc-world,
+    #wc-mouse,
+    #wc-me,
+    #wc-way,
+    .wc-bar button:not([data-camp="command"])
+  ) {
+  background: var(--stock);
+  color: var(--navy);
+  font-family: Field, sans-serif;
+  text-transform: uppercase;
+  clip-path: var(--cut);
+}
+html
+  body
+  #warcamp
+  #wc-hud
+  :is(#wc-world, #wc-mouse, #wc-me, .wc-bar button:not([data-camp="command"]))
+  :is(small, b, .wc-kicker, svg) {
+  color: inherit;
+  text-shadow: none;
+}
+@media (prefers-contrast: more) {
+  html
+    body
+    #ui
+    #hud[data-light]
+    :is(#weapon, #vitals, .tick-row, #prompt, #squad .sm) {
+    background: #001020;
+    border: 2px solid white;
+  }
+}
+/* Let the fitting camera show through while the modal owns input. */
+html body #ui:has(#modal.show #modalBox[data-page="mech"]) #menu {
+  visibility: hidden;
+  pointer-events: none;
+}
+html body #ui #results h1 {
+  border-block: 4px double currentColor;
+  margin-inline: 0;
+  padding: 0.12em 0.35em;
+  text-shadow: 0 2px 0 #071424;
+}
+html body #ui #results .sub {
+  background: var(--stock);
+  color: var(--navy);
+  font-family: Field, sans-serif;
+  text-shadow: none;
+  clip-path: var(--cut);
+  padding: 0.32em 1em;
+}
+html body #ui :is(#downed, #spectate) :is(h2, .sp-top) {
+  font-family: IronPoster, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  text-shadow:
+    0 2px 1px #021327,
+    0 0 6px #051326;
+}
+html body #ui #mapOverlay .map-wrap {
+  outline: 3px double #f2d7a3;
+  outline-offset: -3px;
+}
+html body #warcamp #wc-panel .wt-play {
+  background: var(--royal-action);
+  color: var(--paper);
+  border-radius: 0;
+}
+html body #warcamp #wc-panel .wt-play span {
+  font-family: IronPoster, sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+html body #warcamp #wc-rail button[aria-current="true"],
+html body #live-party button[aria-pressed="true"] {
+  background: var(--sea);
+  color: white;
+  box-shadow: inset 3px 0 var(--paper);
+}
+html body #live-party :is(h2, h3, summary),
+html body #warcamp #wc-rail button {
+  font-family: Field, sans-serif;
+  text-transform: uppercase;
+}
+html body #live-party :is(button, input, select):focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.calm)
+    #ui
+    #modal.show
+    #modalBox:not([data-page="mech"], [data-page="field-emotes"]) {
+    animation: iron-reveal 0.18s ease-out;
+  }
+  @keyframes iron-reveal {
+    from {
+      opacity: 0.62;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

@@ -1,0 +1,30 @@
+.range-selection{display:flex;gap:1em;align-items:center;padding:.55em .9em;background:var(--royal-tile);border:1px solid var(--edge);border-radius:.56em;box-shadow:var(--royal-rim)}
+.range-selection svg{width:25%;max-width:120px}
+.range-selection div{flex:1}
+.range-selection strong{display:block;font:bold 1.35em var(--royal-heading)}
+.range-track{background:#080c13;height:.4em;border-radius:.2em;overflow:hidden}
+.range-track i{display:block;height:100%;background:linear-gradient(90deg,#a3632c,#ffe3a3)}
+.range-count{text-align:right;color:#edcd92;font-size:.9em;margin:.4em 0 1em}
+.range-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:1em}
+#warcamp .range-tabs button{font-size:.9em;padding:.57em .73em}
+#warcamp #wc-panel[data-page=rangebook]{width:min(49em,100%)}
+#warcamp #wc-activity[data-mode=range]{display:grid;gap:.5em;background:var(--royal-panel);border:1px solid var(--royal-rule);border-radius:6px;padding:.75em 1em;top:2%;max-width:96%}
+#warcamp .range-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:.35em}
+#warcamp .range-tools button{font-size:.9em;min-height:2.6em;padding:.45em .8em;margin:0}
+#warcamp .range-tools button:first-child{color:var(--gold)}
+#warcamp #wc-activity[data-mode=range]>span{font-weight:600;line-height:1.35;white-space:pre-wrap}
+#warcamp #wc-hud:has(#wc-activity[data-mode=range]:not([hidden])) :is(#wc-stick,.wc-touch button:not([data-camp=action])){display:none}
+#warcamp #wc-hud:has(#wc-activity[data-mode=range]:not([hidden])) .wc-touch{display:block}
+#warcamp #wc-hud:has(#wc-activity[data-mode=range]:not([hidden])) [data-camp=action]{border-radius:50%;width:5em;height:5em;color:var(--gold)}
+@media(max-height:510px){
+ #warcamp #wc-activity[data-mode=range]{padding:.45em;gap:.3em;font-size:12px}
+ #warcamp .range-tools button{min-height:34px;padding:5px 7px}
+}
+
+#warcamp .range-tools button.needed {background:#ffda8c;color:#36250f}
+#warcamp .range-tools button.sel {color:#a4e0b7;border-color:#92bd92;background:#1f3d2d}
+
+/* Leave the live connection button accessible above the trial instructions. */
+@media(min-height:511px){
+  body:has(.lc-toggle:not([hidden])) #warcamp #wc-activity[data-mode=range]{top:60px}
+}

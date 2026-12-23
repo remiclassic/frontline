@@ -1,0 +1,136 @@
+#warcamp #wc-shade:has([data-page=march]) {
+  padding:0;
+  background:#111924;
+}
+#warcamp #wc-panel[data-page=march] {
+  width:100%;height:100%;border:0;border-radius:0;box-shadow:none;
+  display:flex;align-items:safe center;isolation:isolate;
+  padding:clamp(20px,6vw,120px);
+  background:transparent;
+  scroll-padding:1em;
+}
+#warcamp .march-scene {position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#warcamp #wc-panel .march-world {
+  width:auto;margin:0;
+  position:absolute;top:max(20px,env(safe-area-inset-top));right:max(22px,env(safe-area-inset-right));
+  color:#ffdf9a;background:#081924e8;border:1px solid #deb56c;gap:.65em;
+  padding:.7em 1em;box-shadow:0 3px 12px #020a1288;
+  svg {height:1.45em;width:1.45em}
+  kbd {color:#fff2cc;font:inherit;font-size:.8em}
+  &:is(:hover,:focus-visible) {background:#3f3727;border-color:#ffefa2}
+}
+@media(max-width:850px),(max-height:550px) {
+  #warcamp #wc-panel .march-world {top:10px;right:12px;padding:.55em .75em;font-size:13px}
+  #warcamp #wc-panel .march-world kbd {display:none}
+}
+.touch #warcamp #wc-panel .march-world kbd {display:none}
+#warcamp .march-landscape {
+  position:absolute;inset:0;
+  background:url(/fields/titans-reach.jpg) center/cover no-repeat;
+}
+#warcamp .march-scene::after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,#080f17fa,#0b1624e6 29%,#101a2799 52%,transparent 85%),
+             linear-gradient(0deg,#080f1799,transparent 60%);
+}
+#warcamp .march-brief {
+  width:min(100%,39em);color:#fff5dc;text-shadow:0 2px 6px #050b12;
+  .march-kicker {display:flex;align-items:center;gap:.85em;text-transform:uppercase;color:#f6cf88;
+    font-size:.83em;letter-spacing:.16em;font-weight:bold}
+  .march-kicker svg {width:2.5em;height:2.5em}
+  #wc-title {font:700 min(11vw,4.6em)/1 var(--royal-heading);margin:.22em 0}
+  p {font-size:1.18em;max-width:29em;line-height:1.5;color:#f3ebdc}
+  p strong {font-weight:650;color:#ffda8e}
+  .march-roles {display:grid;grid-template-columns:repeat(3,1fr);gap:.6em;margin:2.2em 0 .85em}
+  .march-roles button {padding:.73em .48em;gap:.54em;background:#101b28db;border-color:#a9b3bd70}
+  .march-roles button[aria-pressed=true] {background:#42341feb;border-color:#ffcf77;box-shadow:inset 0 -3px #efba60}
+  .march-art {
+    width:3.4em;height:3.4em;flex:none;border-radius:50%;
+    background:#14202e url(./marchHeroes.webp) var(--pos,0%) center/300% 100% no-repeat;
+    border:1px solid var(--accent,#ffc17e);box-shadow:0 2px 7px #0009,inset 0 0 0 2px #0d142338;
+  }
+  [data-camp="march-role:rifleman"] {--pos:50%;--accent:#9bd0ff}
+  [data-camp="march-role:medic"] {--pos:100%;--accent:#8ce8c0}
+  .march-roles button[aria-pressed=true] .march-art {box-shadow:0 0 8px #ffca5255;border-color:#ffdf96}
+  small {font-size:.8em;color:var(--accent,#ffce9b)}
+  button.march-play {width:100%;justify-content:center;background:linear-gradient(#ffe3a0,#e6ab4d);
+    border:1px solid #ffda85;color:#211809;text-shadow:none;font-weight:800;font-size:1.28em;padding:.88em 1.25em}
+  .march-play svg {color:inherit;width:1.15em;height:1.15em}
+  .march-play span {margin-left:auto;font-size:.73em}
+  .march-links {display:flex;justify-content:space-between;gap:.4em;margin-top:.72em}
+  .march-links button {background:#0a1421aa;border-color:transparent;box-shadow:none;justify-content:center;flex:1;padding:.8em .2em}
+  button:enabled:is(:focus-visible,:hover) {border-color:#ffe5a1;filter:brightness(1.2)}
+}
+@media(max-width:640px),(max-height:520px) {
+  #warcamp #wc-panel[data-page=march] {padding:16px}
+  #warcamp .march-scene::after {background:linear-gradient(90deg,#07101def,#08111ca8 75%,#121e2b77)}
+  #warcamp .march-brief {
+    margin:auto;font-size:13px;
+    .march-roles {margin:1em 0}
+    .march-roles button {flex-direction:column;text-align:center;padding:.6em .16em}
+    .march-links button {font-size:.9em}
+    .march-kicker {letter-spacing:.08em}
+  }
+}
+@media(max-height:460px) {
+  #warcamp .march-brief {
+    .march-kicker {display:none}
+    #wc-title {font-size:32px}
+    p {font-size:1em;margin:.5em 0;max-width:none}
+    .march-roles {margin:.6em 0}
+    .march-play {padding:.6em}
+    .march-roles button {flex-direction:row;text-align:left;padding:.5em .35em;gap:.42em}
+    .march-art {width:2.8em;height:2.8em}
+  }
+}
+@media(max-width:460px) {
+  #warcamp .march-brief {
+    .march-roles button {flex-direction:column;text-align:center;font-size:12px}
+    .march-art {width:4.5em;height:4.5em}
+    .march-links button {font-size:.86em}
+    #wc-title {font-size:12.3vw}
+  }
+}
+@media(max-width:620px) {
+  #warcamp #wc-panel[data-page=march] {padding-top:52px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.calm) #warcamp {
+    .march-landscape {animation:march-drift 44s ease-in-out infinite}
+    .march-kicker,#wc-title,.march-brief p,.march-roles,.march-play,.march-links {
+      animation:march-in .4s ease-out backwards;
+    }
+    .march-brief p {animation-delay:.06s}
+    .march-roles {animation-delay:.11s}
+    .march-play {animation-delay:.16s;position:relative;overflow:hidden}
+    .march-links {animation-delay:.2s}
+    .march-play::after {
+      content:"";position:absolute;inset:-30% auto -30% 0;width:20%;pointer-events:none;
+      background:linear-gradient(90deg,transparent,#fff9,transparent);animation:march-glint 5s ease-in-out infinite;
+    }
+    .march-play svg {animation:march-rally 4s ease-in-out infinite}
+    .march-brief button,.march-art {
+      transition:transform .18s ease-out,box-shadow .2s,border-color .2s,filter .16s;
+    }
+    .march-roles button[aria-pressed=true] .march-art {animation:march-pick .36s ease-out}
+    .march-roles button:is(:hover,:focus-visible) .march-art {transform:scale(1.09)}
+    .march-brief button:is(:hover,:focus-visible) {transform:translateY(-2px)}
+    .march-brief button:active {transform:scale(.97);transition-duration:.07s}
+    .march-play:hover {box-shadow:0 0 24px #ffbc4a66}
+  }
+}
+@keyframes march-in {from {opacity:0;translate:0 10px}}
+#warcamp .march-links [data-camp="blackwake"] {color:#ffda8e;border-color:#dca85488;background:#422c17cc}
+@keyframes march-glint {
+  0%,68% {transform:translateX(-160%) skewX(-24deg)}
+  94%,100% {transform:translateX(650%) skewX(-24deg)}
+}
+@keyframes march-rally {0%,75%,100% {rotate:0deg} 83% {rotate:-12deg} 91% {rotate:8deg}}
+@keyframes march-pick {0% {scale:.86} 55% {scale:1.12;box-shadow:0 0 15px #ffd16f} 100% {scale:1}}
+/* Keep enough image beyond every edge for the entire pan. */
+@keyframes march-drift {
+  0%,100% {transform:translate3d(-1%,.4%,0) scale(1.04)}
+  28% {transform:translate3d(1.5%,-.8%,0) scale(1.085)}
+  54% {transform:translate3d(1%,.7%,0) scale(1.055)}
+  78% {transform:translate3d(-1.65%,-.6%,0) scale(1.09)}
+}

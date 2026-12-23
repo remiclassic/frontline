@@ -1,0 +1,280 @@
+/* The Grand War Table's frame, controls, and illustrated headings. */
+
+/* Loading screen. The landscape has clear space in the middle for the crest. */
+#loading {
+  gap: 0;
+  background: radial-gradient(ellipse at 50% 52%,#060c16b0 0%,transparent 45%),
+    linear-gradient(0deg,#0a0e1a83,transparent 45%), url('/warcamp/valley.webp') 43% center / cover #0e1521;
+  text-align: center;
+  text-shadow: 0 .05em .12em #0a0704;
+}
+.load-crest { display:flex; align-items:center; justify-content:center; color:var(--royal-gold); filter:drop-shadow(0 4px 6px #100705b0) }
+.load-crest .emblem { width:clamp(48px,10vmin,130px); margin-inline:-.9vmin }
+.load-crest .wt-icon {width:clamp(29px,6vmin,78px);height:auto;margin-top:1.5vmin}
+.load-crest .wt-icon:last-child {transform:scaleX(-1)}
+#loading h1 { font:700 clamp(39px,6.1vw,144px)/1.1 var(--royal-heading); text-transform:uppercase; letter-spacing:.015em; margin:.08em 0 }
+#loading .sub { color:var(--royal-gold); margin:0; font-weight:600; font-size:clamp(11px,1.2vw,27px); letter-spacing:.4em; text-transform:uppercase; padding-left:.4em }
+#loading .loadbar {
+  width:clamp(220px,32vw,790px); height:8px; margin:5vh 0 1.6vh;
+  background:#0c0b0a; padding:1px; border:1px solid #cc9455; border-radius:8px; box-shadow:0 2px 6px #000b;
+}
+#loadBar { background:linear-gradient(#fff1a8,#ed9929); border-radius:5px; box-shadow:0 0 9px #ef9125 }
+#loadText { color:#ffeac6; letter-spacing:.12em; font-size:clamp(11px,1vw,20px); width:64vw; overflow-wrap:anywhere }
+@media (max-aspect-ratio: 4/3) {
+  #loading {
+    justify-content:flex-end;
+    padding-bottom:8vh;
+    background:linear-gradient(0deg,#060912 0,#0b101acc 31%,transparent 63%),url('/warcamp/valley.webp') left top / auto 84% #0b101a;
+  }
+  #loading h1 {font-size:clamp(34px,11vw,94px)}
+  #loadText { width:90vw; min-height:2.5em }
+}
+
+/* Classic menu, accessible on a direct menu launch as well as compact layouts. */
+#menu .menu-col {width:clamp(520px,44vw,760px); padding:clamp(12px,4vh,55px) clamp(15px,3vw,52px); overflow:auto; scrollbar-width:thin}
+#menu nav {margin:clamp(10px,3vh,36px) 0 16px}
+#menu .mtile {border-color:#c0af953d; border-radius:7px; background:var(--royal-tile); box-shadow:var(--royal-rim)}
+#ui #menu .mtile b {font-size:clamp(14px,1.15vw,19px); letter-spacing:0}
+#ui #menu .mtile i {font-size:clamp(11px,.98vw,15px); letter-spacing:0}
+#menu .mtile svg {width:1.8em;height:1.8em;filter:drop-shadow(0 2px 1px #0008)}
+#menu .mbtn.primary, #ui .realm-link {
+  display:flex; align-items:center; gap:16px; padding:14px 18px; border-radius:9px;
+  color:var(--royal-text); text-align:left; text-shadow:0 2px 3px #180e08;
+  border:1px solid #ffcb63; box-shadow:var(--royal-glow);
+  background:linear-gradient(90deg,#422a15 8%,#211a14e0 42%,#17131115),url('/warcamp/march.webp') center 55% / cover;
+}
+#menu .mbtn.primary b, #ui .realm-link b {font:700 clamp(18px,1.65vw,31px)/1.12 var(--royal-heading); color:var(--royal-text); letter-spacing:0}
+#menu .mbtn.primary i, #ui .realm-link small {display:block; margin-top:4px; font-size:14px; color:#ffe6b8; letter-spacing:0}
+#menu .mbtn.primary:hover, #ui .realm-link:hover {filter:brightness(1.15)}
+#menu .mtile:is(:hover,:focus-visible) {background:var(--royal-active);border-color:var(--royal-gold)}
+#ui #menu .mtile[data-act=ops], #ui .realm-link {background:linear-gradient(90deg,#10131bea 6%,#181512d9 40%,#17131110),url('/warcamp/campaign.webp') center 54% / cover}
+#ui .realm-link svg {width:32px; height:32px; filter:drop-shadow(0 2px 1px black)}
+#ui .realm-link svg:last-child {width:20px;margin-left:auto}
+
+/* Reusable panels. A fine warm edge separates dark controls from the scene. */
+#ui :is(.panel,.box,.modal-box) {
+  color:var(--royal-text);
+  border:1px solid var(--royal-rule);
+  border-radius:12px;
+  box-shadow:var(--royal-rim), 0 12px 38px #03050999;
+  scrollbar-color:#a6804b #10151d;
+}
+#ui .panel {background:var(--royal-panel)}
+#ui #modal {background:radial-gradient(ellipse at center,#0b101739,#03050bd1);backdrop-filter:blur(4px)}
+#ui #modalBox {
+  --book-pad:clamp(15px,2vw,26px);
+  color-scheme:dark;
+  background:var(--royal-panel);
+  border:1px solid var(--royal-rule);
+  scrollbar-width:thin;
+  overscroll-behavior:contain;
+}
+#ui #modalBox:has(> .book-heading) {
+  padding:0 var(--book-pad) var(--book-pad);
+  scroll-padding-top:96px;
+}
+#ui #modalBox > .book-heading {
+  --header-art:url('/warcamp/ledger.webp');
+  position:sticky; z-index:5; top:0; flex:none;
+  margin:0 calc(-1 * var(--book-pad)) 8px; padding:12px var(--book-pad);
+  min-height:clamp(70px,9vh,104px); gap:12px;
+  color:var(--royal-text); font:700 clamp(24px,2.15vw,35px)/1.12 var(--royal-heading);
+  letter-spacing:-.02em; text-shadow:0 2px 4px #05070a;
+  border-bottom:1px solid #c08e55;
+  box-shadow:inset 0 -2px #170f0aaa,0 4px 14px #0003;
+  background:linear-gradient(115deg,#0b1019,#19212d);
+}
+.book-heading::before {
+  content:""; position:absolute; inset:0 0 0 auto; width:min(90%,540px);
+  z-index:-1; pointer-events:none;
+  background:linear-gradient(90deg,#0d121b99,transparent 62%,#090c1488),var(--header-art) right 49% / cover;
+  mask-image:linear-gradient(90deg,transparent,#000 57%);
+}
+#ui #modalBox:is([data-page=battle],[data-page=training],[data-page=scen],[data-page=lists],[data-page=highlights]) > .book-heading {--header-art:url('/warcamp/march.webp')}
+#ui #modalBox:is([data-page=realm],[data-page=browse],[data-page=custom],[data-page=class]) > .book-heading {--header-art:url('/warcamp/campaign.webp')}
+.book-heading .book-title {flex:1;min-width:0;overflow-wrap:anywhere}
+.book-heading > svg {
+  flex:none; width:1.48em; height:1.48em; padding:.23em;
+  border:1px solid #b28242; border-radius:.29em; box-shadow:var(--royal-rim);
+  background:linear-gradient(135deg,#463223,#14151b 66%,#44301c);
+}
+#ui .book-heading > .ghost {
+  display:flex; align-items:center; justify-content:center; gap:7px; padding:8px 12px;
+  font:600 14px/1.15 var(--font); letter-spacing:0;
+  background:linear-gradient(#382e21f7,#201a15fa);
+  border-color:#b58850;
+}
+.book-heading .ghost svg {width:.85em;height:.85em}
+#ui :is(.panel,.modal-box) h3 {
+  color:var(--royal-gold); letter-spacing:.12em;
+  text-shadow:0 1px 2px #0006;
+}
+#ui #modalBox > h3 {font-size:13px; margin:12px 0 2px; line-height:1.4}
+#ui #modalBox > h3 small {font-weight:400; text-transform:none; letter-spacing:.01em; font-size:13px; color:var(--dim)}
+#ui .modal-box :is(.bdesc,.prose) {font-size:14px; line-height:1.5; letter-spacing:.005em; color:var(--dim)}
+#ui :is(.btn,.ghost,.chip,.card,.deploy-btn) {
+  background:var(--royal-tile); color:var(--royal-text);
+  border-radius:6px; border-color:#d4c5ac4d; box-shadow:var(--royal-rim);
+  letter-spacing:.035em; transition:background-color var(--fast),border-color var(--fast),filter var(--fast);
+}
+#ui :is(.btn,.ghost,.chip,.card,.deploy-btn):enabled:is(:hover,:focus-visible) {
+  border-color:var(--royal-gold); color:#fff4dc; filter:brightness(1.16);
+}
+#ui :is(.btn.primary,.deploy-btn:not(:disabled)) {
+  background:var(--royal-action); color:var(--royal-text); border-color:#f6bb5e;
+  font-weight:700; letter-spacing:.055em; text-shadow:0 1px 3px #321e0f; box-shadow:var(--royal-glow);
+}
+#ui :is(.chip.on,.card.sel,.ghost.selected) {
+  color:#ffdf9a; background:var(--royal-active); border-color:#fdbe60;
+  box-shadow:var(--royal-rim),inset 0 0 9px #ffb44439;
+}
+#ui .card.sel b {color:#ffdf9a}
+#ui button:disabled {cursor:not-allowed}
+#ui .modal-box :is(select,input:not([type=checkbox],[type=range]),textarea) {
+  color:var(--royal-text); background:#0b1018; border:1px solid #766048;
+  border-radius:5px; box-shadow:inset 0 2px 4px #0004; font-size:13px;
+}
+#ui #modalBox input[type=range] {border:0; background:linear-gradient(#906335,#c39859); height:5px; padding:0; border-radius:9px; accent-color:#ffcb70}
+#modalBox input[type=range]::-webkit-slider-thumb {
+  height:18px; width:14px; border:1px solid #ffe8a4; border-radius:5px;
+  box-shadow:0 2px 4px #0008; background:linear-gradient(#fbe6a9,#d58d36);
+}
+#ui #modalBox :is(.seg,.lbkinds) button {
+  border:1px solid #aeb4bf44; border-radius:5px; background:var(--royal-tile); box-shadow:var(--royal-rim);
+  text-transform:none; font-weight:500; font-size:13px; letter-spacing:normal; min-height:30px;
+}
+#ui #modalBox :is(.seg,.lbkinds) button.on {
+  background:var(--royal-active); color:#ffe5ac; border-color:#fcb353; font-weight:600;
+  box-shadow:inset 0 0 9px #ffad4142,0 0 4px #ff940d3d;
+}
+#ui #modalBox :is(.seg,.lbkinds) button:enabled:hover {border-color:#ffd486; filter:brightness(1.13)}
+
+
+/* Lists, records, and the battle setup library */
+#modalBox:is([data-page=stats],[data-page=ops],[data-page=scen],[data-page=training],[data-page=benchmark]) {width:min(940px,94vw)}
+#modalBox:is([data-page=about],[data-page=keys],[data-page=settings],[data-page=custom]) {width:min(740px,94vw)}
+#modalBox:has(> .book-heading) > * {flex-shrink:0}
+#modalBox :is(.opcard,.lbcard,.scitem,.opmis,.stat,.medal,.sidecol,.lcard,.bgcard,.kitGrid button,.pkitem) {
+  border-radius:7px; background:var(--royal-tile); box-shadow:var(--royal-rim);
+}
+#modalBox :is(.opcard,.lbcard,.scitem,.opmis,.kitGrid button) {border:1px solid #bdb6ab49}
+#modalBox :is(.opcard,.lbcard,.scitem,.opmis,.kitGrid button,.bgcard,.lcard):hover {border-color:#d0a86c}
+#modalBox :is(.opmis.cur,.medal.got,.kitGrid button[aria-pressed=true],.bgcard.on,.lcard.on) {
+  border-color:var(--royal-gold); background:var(--royal-active);
+}
+#modalBox .opgrid {grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
+#modalBox .opcard {gap:7px; padding:14px; border-top:2px solid var(--fc,#a78051);overflow:hidden}
+#modalBox .op-view {width:calc(100% + 28px);height:clamp(60px,9vh,100px);object-fit:cover;object-position:50% 45%;margin:-14px -14px 4px;border-bottom:1px solid #aa895a}
+#ui .realm-link {width:100%;margin-bottom:6px}
+#modalBox .opcard > b {font:700 18px/1.15 var(--royal-heading);color:var(--royal-text)}
+#modalBox .opcard :is(i,small), #modalBox :is(.opmis,.scitem) i {font-size:13px;line-height:1.35;letter-spacing:normal}
+#modalBox .opcard > span:last-child {margin-top:auto;padding-top:7px;border-top:1px solid var(--line);color:var(--royal-gold);width:100%}
+#modalBox :is(.opgrid,.drills,.lbgrid) {gap:10px}
+#modalBox .lbcard {padding:10px;gap:10px}
+#modalBox :is(.lbhead,.scitem,.opmis,.drills) b {font-weight:600;letter-spacing:.01em;line-height:1.2}
+#modalBox .lbcard .scprev {border-radius:5px;border-color:#b39667}
+#modalBox .lbtop {flex-wrap:wrap}
+#modalBox .lbtop input[type=search] {flex:1 1 200px}
+#modalBox .lbgrid {grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr))}
+#modalBox .rank {border:1px solid var(--royal-rule); border-radius:8px;padding:14px; background:linear-gradient(100deg,#6746208f,#2d211a8a),var(--royal-tile)}
+#modalBox .rk-n b {font:700 22px/1.1 var(--royal-heading);color:var(--royal-text)}
+#modalBox .rank .bar, #modalBox .medal .bar {border-radius:4px;overflow:hidden}
+#modalBox .rank .bar i {background:linear-gradient(#ffe798,#dc8628)}
+#modalBox .stat b {color:var(--royal-gold);font-family:var(--royal-heading)}
+#modalBox .stat i {letter-spacing:.085em}
+#modalBox .medal {padding:10px}
+#modalBox .class-records {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:8px}
+.class-record {
+  background:var(--royal-tile); border-radius:7px; box-shadow:var(--royal-rim);
+  border:1px solid #e0c28e50; padding:10px;
+  display:grid; grid-template-columns:auto 1fr; align-items:center; gap:4px 10px;
+}
+.class-record .portrait-frame {--face-size:44px;grid-row:span 2}
+.class-record b {display:block;font-size:15px;line-height:1.16}
+.class-record div span {color:var(--royal-gold);font-size:12px}
+.class-record small {color:var(--dim);font-size:12px}
+.class-record .bar {grid-column:1/-1;height:4px;background:#090d12;margin-top:4px;overflow:hidden;border-radius:4px}
+.class-record .bar i {display:block;height:100%;background:linear-gradient(#fff1af,#efb354)}
+#modalBox .medal b {font-weight:600;letter-spacing:0}
+#modalBox .medal i {font-size:12px;color:var(--dim)}
+#modalBox .srow:not(.sqm *) {font-size:14px;letter-spacing:normal;border-bottom-color:#ffedcd1c;grid-template-columns:minmax(126px,25%) minmax(0,1fr) 50px}
+#modalBox :is(.srow,.seg)>* {min-width:0}
+#modalBox .seg button {overflow-wrap:anywhere}
+#ui #modalBox .srow:has(:is([data-act=tog],[data-act=bind],[data-act=keys])) {
+  grid-template-columns:1fr auto; gap:8px;
+}
+#ui #modalBox .srow .seg:has(:is([data-act=tog],[data-act=bind],[data-act=keys])) {
+  grid-column:2; min-width:100px; max-width:150px;
+}
+#ui #modalBox .seg [data-act=tog] {display:flex;align-items:center;justify-content:center;gap:9px}
+#ui #modalBox .seg [data-act=tog]::before {
+  content:""; width:9px; height:9px; border:1px solid #cfc5b2; transform:rotate(45deg);
+}
+#ui #modalBox .seg [data-act=tog].on::before {background:var(--royal-gold);border-color:#fff3c0;box-shadow:0 0 5px #ffab43}
+.touch #ui #modalBox {--book-pad:12px}
+.touch #ui #modalBox input[type=range] {
+  min-height:36px; background:linear-gradient(#906335,#c39859) center / 100% 5px no-repeat;
+}
+.touch #ui #modalBox input[type=range]::-webkit-slider-thumb {width:18px;height:24px}
+.touch #ui #modalBox :is(.seg,.lbkinds) button {min-height:36px}
+.touch #ui #modalBox .bacts {padding-inline:var(--book-pad);background:var(--royal-panel)}
+.touch #ui #modalBox > h3 {margin:14px 0 7px}
+#rotate {
+  background:linear-gradient(#0d111a11,#060c16a1 50%,#060c16ee),url('/warcamp/valley.webp') left center / cover #0d111a;
+}
+#rotate > div {max-width:min(90%,420px); padding:25px; border-radius:12px; background:var(--royal-panel); border:1px solid var(--royal-rule); box-shadow:var(--royal-rim)}
+#rotate b {font:700 21px/1.2 var(--royal-heading);letter-spacing:0}
+#rotate button {background:var(--royal-action);border-radius:8px;border:1px solid var(--royal-gold);box-shadow:var(--royal-glow); color:var(--royal-text);letter-spacing:0}
+@media(prefers-reduced-motion:reduce) {#rotate svg {animation:none}}
+#modalBox .bacts {
+  position:sticky;bottom:calc(-1 * var(--book-pad));z-index:3;flex-wrap:wrap;
+  margin-inline:calc(-1 * var(--book-pad)); padding:12px var(--book-pad);
+  background:var(--royal-panel);border-top:1px solid var(--royal-rule);
+}
+#modalBox .keys {gap:6px 24px; font-size:14px}
+#modalBox .keys>div {gap:6px;align-items:center;border-bottom:1px solid #ffedcd20}
+#ui kbd {border:1px solid #b2915b8a; border-radius:5px; padding:3px 7px; color:var(--royal-gold); background:var(--royal-tile); box-shadow:var(--royal-rim)}
+#modalBox .about-id b {font-family:var(--royal-heading);letter-spacing:.07em}
+#modalBox .about-id .emblem {width:56px;height:56px}
+#editor .ed-p {background:var(--royal-panel);border-color:var(--royal-rule);scrollbar-color:#a6804b #11161c}
+#editor .ed-p h4 {color:var(--royal-gold);letter-spacing:.08em}
+#editor .ed-p button {background:var(--royal-tile);border-radius:4px;box-shadow:var(--royal-rim);border-color:#948e7f61}
+#editor .ed-p button.on {background:var(--royal-active);color:var(--royal-text);border-color:var(--royal-gold)}
+#editor .ed-p button:enabled:hover {border-color:var(--royal-gold)}
+#editor #edModal h2 {font-family:var(--royal-heading);color:var(--royal-text)}
+#ui #modalBox :is(button,select,textarea,input):focus-visible {outline:2px solid #fff0ba;outline-offset:2px}
+@media (max-width:760px),(max-height:580px) {
+  #ui #modalBox {--book-pad:12px}
+  #ui #modalBox > .book-heading {min-height:51px;font-size:20px;gap:8px;padding-block:6px;margin-bottom:8px}
+  #ui #modalBox > .book-heading > .ghost {min-height:34px; min-width:0; font-size:13px;padding:6px 10px}
+  #ui #modalBox > h3 {font-size:12px; margin-top:8px}
+  #ui .modal-box :is(.bdesc,.prose) {font-size:13px}
+  #modalBox .bacts {padding-block:6px}
+  #ui #modalBox :is(.seg,.lbkinds) button {font-size:12px}
+  #menu .menu-col {padding:10px 14px;width:100%}
+  #menu .logo h1 {font-size:clamp(25px,6.7vw,38px)}
+  #menu .logo .emblem {width:48px;height:48px}
+  #menu .logo p {letter-spacing:.31em;font-size:10px;margin-top:5px}
+}
+@media(max-width:580px) {
+  #ui #modalBox > .book-heading {font-size:18px}
+  #modalBox .class-records {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .class-record {padding:8px; column-gap:6px}
+  .class-record .portrait-frame {--face-size:34px}
+  .class-record b {font-size:13px}
+  .class-record small {grid-column:1/-1}
+  #ui #modalBox > .book-heading > .ghost {padding-inline:7px}
+  #ui #modalBox > .book-heading .ghost svg {display:none}
+  #ui #modalBox :is(.srow:not(.sqm *)) {grid-template-columns:1fr auto;gap:6px;padding-block:8px}
+  #ui #modalBox .seg {grid-column:1/-1}
+  #ui #modalBox .srow:has(input[type=range]) {grid-template-columns:minmax(95px,32%) minmax(70px,1fr) auto}
+  #ui #modalBox :is(.statgrid,.statgrid.c4,.medals) {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #ui #modalBox :is(.keys,.drills,.opgrid) {grid-template-columns:1fr}
+  #ui #modalBox :is(.opmis,.scitem,.rank,.btnrow,.lbtop) {flex-wrap:wrap}
+  #ui #modalBox :is(.opmis,.scitem)>div {min-width:min(100%,150px)}
+  #ui #modalBox .lbtop .btn {flex:1;padding:7px;font-size:12px}
+  #ui #modalBox .lbtop input[type=search] {flex-basis:100%}
+  #ui #modalBox .lbfilters select {flex:1 1 40%;max-width:100%}
+  #ui .realm-link {gap:10px; padding:12px}
+  #ui .realm-link small {font-size:12px}
+}

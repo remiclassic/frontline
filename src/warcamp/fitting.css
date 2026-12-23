@@ -1,0 +1,180 @@
+#warcamp #wc-shade:has(.wc-fitting){background:none}
+#warcamp #wc-panel:has(.wc-fitting){width:min(46vw,39em)}
+#wc-panel:has(.wc-fitting) header{padding-bottom:.83em;margin-bottom:.75em}
+#wc-panel:has(.wc-fitting) .wc-speech{margin:.6em 0 .9em}
+#warcamp .wc-fitting button{padding:.62em .84em;line-height:1.15;justify-content:center}
+@media(max-width:980px){#warcamp .wc-fitting button{padding:.5em}}
+#warcamp .wc-fitting>button{margin-bottom:.4em;width:100%}
+#warcamp .wc-fitting button span{overflow-wrap:anywhere}
+#warcamp .wc-fitting button i{display:inline-block;width:.88em;height:.88em;margin-right:.5em;border:1px solid #eed9a8a3;transform:rotate(45deg);box-shadow:0 .06em .14em #040307}
+.wc-roster,.wc-fitrow,.wc-preset{display:flex;align-items:stretch;gap:.48em;margin:.65em 0}
+.wc-fitrow>*{flex:1}
+.wc-roster{container-type:inline-size;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#warcamp .wc-roster button{position:relative;flex-direction:column;gap:.6em;padding:.68em .3em;text-align:center}
+#warcamp .wc-roster small::first-letter{text-transform:uppercase}
+#warcamp .wc-roster .portrait-frame{--face-size:3.25em}
+#warcamp .wc-roster [aria-pressed=true] .portrait-frame{border-color:#ffda7f;box-shadow:0 0 .45em #ffbf56a3}
+#warcamp .wc-roster [aria-current]::after,.wc-current-main::before{
+  content:"✓";display:grid;place-items:center;width:1.35em;height:1.35em;
+  font-weight:bold;line-height:1;color:#422608;text-shadow:none;
+  background:linear-gradient(#ffe7a1,#d8a044);border-radius:50%;box-shadow:0 0 0 .13em #312016
+}
+#warcamp .wc-roster [aria-current]::after{position:absolute;top:2.7em;left:calc(50% + .65em)}
+#wc-panel[data-page=barracks] .wc-model-title{
+  display:flex;align-items:center;justify-content:center;gap:1.5em;text-align:left
+}
+#warcamp .wc-model-title button,.wc-current-main{
+  display:flex;align-items:center;justify-content:center;gap:.55em;
+  min-width:9.3em;min-height:max(44px,3em);white-space:nowrap;font-weight:600
+}
+.wc-current-main{color:#ffe2a2;border-left:1px solid var(--edge)}
+@container (max-width:29em){
+  #warcamp .wc-roster button{padding:.44em .18em;gap:.39em;font-size:.95em}
+  #warcamp .wc-roster .portrait-frame{--face-size:2.85em}
+  #warcamp .wc-roster [aria-current]::after{top:2.2em}
+}
+@container (max-width:22em){
+  #warcamp .wc-roster button{
+    grid-column:span 2;flex-direction:row;justify-content:flex-start;
+    padding:.5em .32em;text-align:left;min-height:44px
+  }
+  #warcamp .wc-roster .portrait-frame{--face-size:2.66em}
+  #warcamp .wc-roster [aria-current]::after{top:calc(50% + .18em);left:1.88em;font-size:.93em}
+}
+@media(max-width:860px){
+  #wc-panel[data-page=barracks] .wc-model-title{gap:.72em}
+  #warcamp .wc-model-title .wc-kicker{letter-spacing:.09em;text-wrap:balance}
+  #warcamp .wc-model-title button,.wc-current-main{min-width:8.6em}
+}
+/* Measure the wardrobe itself since the preview can move above it. */
+.wc-wardrobe,.wc-tailor-links{container-type:inline-size}
+.wc-undead{
+  --aura:#6bf9b961;--caption:#d0e6de;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.42em .62em;
+  margin-bottom:.5em;padding:.48em .62em;border-radius:.54em;border:1px solid #70b8a77d;
+  background:radial-gradient(circle at 9% 15%,#28615370,transparent 50%),linear-gradient(130deg,#112128,#0b161c);
+  color:#b5fada
+}
+.wc-undead[data-skin=graveking]{
+  --aura:#ff762699;--caption:#ffd1ab;
+  background:radial-gradient(circle at 9% 15%,#a842196b,transparent 48%),linear-gradient(130deg,#35121b,#170f19);
+  color:#ffdf8f;border-color:#d7904ca3
+}
+.wc-undead[data-preview=true]{border-color:currentColor;box-shadow:inset .22em 0 currentColor,inset 0 0 .8em var(--aura)}
+.wc-undead>div{display:flex;align-items:center;gap:.5em}
+.wc-undead b{font:bold 1.22em/1.05 var(--royal-heading)}
+.wc-undead .hnMask{flex:none;width:2.7em;height:2.7em;filter:drop-shadow(0 0 .35em var(--aura))}
+#warcamp .wc-undead small{color:var(--caption);margin:0;line-height:1.35}
+.wc-undead>small{grid-column:1/-1;text-wrap:pretty}
+#warcamp .wc-undead button{min-height:max(44px,2.85em);color:var(--royal-text)}
+@container(max-width:25em){
+  .wc-undead{padding:.38em .45em;column-gap:.32em}
+  .wc-undead>div{gap:.32em}
+  .wc-undead b{font-size:1.08em}
+  .wc-undead .hnMask{width:2.1em;height:2.1em}
+  #warcamp .wc-undead button{font-size:.94em;padding:.48em .39em}
+}
+@container(max-width:19em){
+  .wc-undead:has(button+button){grid-template-columns:1fr}
+  .wc-undead button{flex:1}
+}
+.wc-garments,.wc-styles,.wc-tailor-links{display:grid;gap:.46em}
+.wc-garments{grid-template-columns:repeat(5,minmax(0,1fr))}
+.wc-styles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wc-tailor-links{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:.9em;padding-top:.85em;border-top:1px solid var(--edge)}
+#warcamp .wc-garments button{
+  padding:.55em .18em;gap:.36em;flex-direction:column;text-align:center;
+  font-size:.94em;line-height:1.1;min-height:3.6em
+}
+#warcamp .wc-garments button svg{width:1.9em;height:1.9em}
+#warcamp .wc-garments button[aria-pressed=true]{
+  background:linear-gradient(#473320,#674119);box-shadow:inset 0 -.15em .18em #f7b84c63,0 .1em .4em #0008
+}
+#warcamp .wc-wardrobe h3{margin:.76em 0 .46em}
+#warcamp .wc-wardrobe h3 small{order:1;margin:0;color:#d5c8b6;font:500 .66em var(--font)}
+#warcamp .wc-styles button{justify-content:flex-start;gap:.85em;padding:.63em 1em;min-height:3.75em}
+#warcamp .wc-styles button svg,#warcamp .wc-fabric{flex:none;width:1.85em;height:1.85em}
+#warcamp .wc-fabric{
+  border:1px solid #d1b78a;border-radius:.38em;
+  box-shadow:inset 0 0 0 2px #0003,inset 0 .35em .5em #fff1,0 .16em .28em #070409
+}
+#warcamp .wc-styles small{color:#c4bdaf}
+#warcamp .wc-styles .wc-equipped small{color:#ffdb8a}
+#warcamp .wc-styles .wc-equipped small::before{content:"";display:inline-block;width:.7em;height:.4em;margin:0 .5em .21em .06em;border:solid currentColor;border-width:0 0 .15em .15em;transform:rotate(-45deg)}
+.wc-wardrobe .wc-fitinfo{display:flex;align-items:center;gap:.55em;min-height:3.72em;margin-top:.72em;padding:.46em .7em}
+.wc-wardrobe .wc-fitinfo span[role=status]{flex:1}
+#warcamp .wc-wardrobe .wc-fitinfo button{gap:.3em}
+#warcamp .wc-wardrobe .wc-fitinfo button svg{width:1.25em;height:1.25em}
+#warcamp .wc-tailor-links button{gap:.38em;padding:.76em .25em;font-size:.96em}
+#warcamp .wc-tailor-links button svg{width:1.35em;height:1.35em}
+@container (max-width: 30em){
+  #warcamp .wc-garments{gap:.32em}
+  #warcamp .wc-wardrobe .wc-garments button{font-size:.9em;padding:.5em .12em}
+  #warcamp .wc-styles button{gap:.64em;padding:.52em .6em}
+  #warcamp .wc-tailor-links button{flex-direction:column}
+  #warcamp .wc-wardrobe .wc-fitinfo button svg{display:none}
+}
+@container (max-width: 26em){
+  #warcamp .wc-garments{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #warcamp .wc-wardrobe .wc-garments button{flex-direction:row;justify-content:flex-start;padding:.48em .56em;gap:.55em;min-height:2.95em;font-size:1em}
+  #warcamp .wc-garments button svg{width:1.48em;height:1.48em}
+  #warcamp .wc-tailor-links button{font-size:.86em}
+  #warcamp .wc-wardrobe .wc-fitinfo{flex-wrap:wrap}
+  #warcamp .wc-wardrobe .wc-fitinfo span[role=status]{flex-basis:100%}
+}
+#warcamp .wc-fitrow button{text-align:center}
+#warcamp .wc-fitting .wc-kicker{margin-top:1.25em}
+.wc-fitinfo{padding:.78em 1em;background:#070b137a;border:1px solid #373a41;border-left:2px solid var(--royal-gold);border-radius:.4em;line-height:1.4}
+#wc-panel .wc-fitinfo p{margin:.55em 0 0}
+.wc-fitnote{color:var(--gold);text-align:center}
+.wc-preset{align-items:center;border-top:1px solid var(--edge);padding-top:.65em}
+.wc-preset span:first-child{margin-right:auto}
+.wc-stats b{display:block;font:bold 1.55em var(--royal-heading);margin-top:.2em}
+.wc-showcase{position:fixed;display:grid;grid-template-rows:auto 1fr auto;top:5vh;bottom:5vh;right:var(--gap);left:calc(min(46vw,39em) + 2 * var(--gap));text-align:center;text-shadow:0 .14em .3em #090710}
+#warcamp .wc-showcase .wc-kicker{margin:0 0 .4em}
+.wc-showcase b{font:bold 2.35em var(--royal-heading);letter-spacing:-.02em}
+.wc-showcase .wc-fitrow{margin:0 auto;white-space:nowrap}
+#warcamp .wc-showcase .wc-fitrow button{flex:0 0 auto;min-width:5.4em;gap:.34em}
+.wc-showcase [data-camp="fit:right"]{flex-direction:row-reverse}
+#warcamp .wc-showcase .wc-fitrow button svg{width:.97em;height:.97em}
+#wc-panel[data-page=tailor] .wc-showcase .wc-fitrow{
+  background:#0d1018da;border:1px solid #b38d50;border-radius:.75em;
+  padding:.2em;gap:.22em;box-shadow:0 .2em .55em #0705079c
+}
+#warcamp #wc-panel[data-page=tailor] .wc-showcase .wc-fitrow button{
+  min-width:4.6em;min-height:2.8em;border-color:transparent;box-shadow:none
+}
+#warcamp #wc-panel[data-page=tailor] .wc-showcase .wc-fitrow button:is(:hover,:focus-visible,[aria-pressed=true]){border-color:#efc981}
+#wc-turn{cursor:grab;touch-action:none;user-select:none}
+#wc-turn:active{cursor:grabbing}
+@media(max-width:980px){
+  #warcamp .wc-tailor-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #warcamp .wc-tailor-links button{flex-direction:row;font-size:1em}
+}
+@media(max-width:625px) and (orientation:portrait){
+  #warcamp #wc-shade:has(.wc-fitting){align-items:flex-end}
+  #warcamp #wc-panel:has(.wc-fitting){width:100%;max-height:56%;--pad:.9em}
+  .wc-showcase{top:1.5vh;left:var(--gap);bottom:57vh}
+  .wc-showcase b{font-size:1.35em}
+  .wc-fitting .wc-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:890px) and (orientation:landscape){
+  #warcamp #wc-panel:has(.wc-fitting) .wc-seal{display:none}
+}
+@media(max-width:625px) and (orientation:landscape),(max-width:625px) and (max-height:780px){
+  #warcamp .wc-move small{display:none}
+}
+@media(max-aspect-ratio:11/10) and (max-height:680px){
+  /* Reserve another row for the model on short portrait screens. */
+  #wc-panel[data-page=barracks]{height:calc(56% - 3em)}
+  #wc-panel[data-page=barracks] .wc-showcase{margin-bottom:-3em}
+}
+@media(max-height:480px){
+  .wc-showcase{top:2vh;bottom:2vh}
+  .wc-showcase b{font-size:1.45em}
+  .wc-fitrow{flex-wrap:wrap}
+  #warcamp .wc-fitting .wc-fitrow button{min-width:4.6em}
+}
+#warcamp #wc-panel:has(.arsenal){padding:0 var(--pad) var(--pad)}
+#warcamp .arsenal :is(.rack-items button,.rack-slots button,.rack-family button,.rack-family select){background:var(--royal-tile);border-color:#525256}
+#warcamp .arsenal button[aria-pressed=true]{background:var(--royal-active);border-color:var(--royal-gold)}

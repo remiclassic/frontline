@@ -1,0 +1,150 @@
+/* The play surface scales with the panel, including when the tavern is
+   docked beside the room. No hidden cards are painted underneath the backs. */
+#warcamp #wc-panel .tg {
+  container-type:inline-size;
+  font-variant-numeric:tabular-nums;
+  button {justify-content:center;text-align:center;padding:.7em .8em;min-height:3em}
+  button[aria-pressed=true] {border-color:#ffcb74}
+  .tg-head,.tg-footer,.tg-actions,.tg-bets,.tg-seat,.tg-stack {display:flex;align-items:center;gap:.6em}
+  .tg-head {margin-bottom:.75em;flex-wrap:wrap;color:#ffe4ad}
+  .tg-head b {margin-right:auto;font:bold 1.54em/1.12 var(--royal-heading)}
+  .tg-stack {gap:.4em;font-weight:600}
+  .tg-stack::before {
+    content:"";width:1em;height:1em;border-radius:50%;border:1px solid #ffe698;
+    background:radial-gradient(#d18b34 38%,#884321 40% 47%,transparent 50%),
+      repeating-conic-gradient(#fff2b6 0 19deg,#eda948 20deg 44deg);
+    box-shadow:0 .14em #934618,0 .22em .15em #03070b
+  }
+  .tg-footer {justify-content:space-between;margin-top:.74em}
+  .tg-footer small {text-align:right;max-width:55%;margin:0}
+  .tg-footer button {flex:none}
+  details {margin:.74em 0 0;padding:.56em .85em}
+  .tg-felt {
+    padding:1em 1.35em 1.1em;
+    color:#fff9de;text-shadow:0 1px 3px #021b1e;
+    border:.23em solid #60361f;border-radius:1em;
+    background:radial-gradient(ellipse at 50% 36%,#2f725e78,transparent 72%),
+      repeating-linear-gradient(36deg,#061d1b0f 0 1px,#b0eeab08 1px 2px),#0b3b37;
+    box-shadow:0 0 0 1px #b69157,0 .25em .52em #0505088c,inset 0 0 0 1px #d4a961,
+      inset 0 0 0 .36em #061e1a,inset 0 0 0 .43em #b995516e,inset 0 0 4em #000a;
+    text-align:center;
+  }
+  .tg-actions,.tg-bets {justify-content:center;margin-top:.86em}
+  .tg-actions button {flex:1}
+  .tg-bets b {color:#ffe1ac;margin-right:.45em}
+  .tg-bets button {min-height:2.8em;flex:1}
+  .tg-line {font:italic 1.18em/1.25 var(--royal-heading);text-wrap:balance;color:#ffebbc}
+  .tg-pot {color:#ffe4a3;text-transform:uppercase;font-size:.93em;letter-spacing:.16em;font-weight:bold}
+  .tg-result,.tg-seat {color:#ffdfa3}
+  .tg-seat {justify-content:space-between;margin:.6em 0 .38em;border-bottom:1px solid #f0d3955c;padding-bottom:.3em}
+  .tg-seat b {font:bold 1.15em/1.1 var(--royal-heading)}
+  .tg-result {margin-top:.62em;line-height:1.4;text-wrap:balance}
+  .tg-result b {display:block;font:bold 1.42em/1.24 var(--royal-heading);color:#fff8d7}
+  .tg-felt p {color:#fff9e7;text-wrap:balance;margin:.76em 0;line-height:1.32}
+  .tg-art,.tg-cards {display:flex;justify-content:center;align-items:center;gap:1.8cqi}
+  .tg-art {height:clamp(86px,24cqi,8.5em);margin:.3em 0 1em}
+  .tg-art>b {font:bold 1.5em var(--royal-heading)}
+  .tg-cards {padding:.32em 0;flex-wrap:wrap}
+  .tg-art,.tg-cards {--w:min(14.7cqi,5.25em)}
+  .tg-cards.tg-small {--w:min(10.5cqi,3.25em);gap:1cqi}
+  .tg-card {
+    display:grid;position:relative;place-items:center;
+    width:var(--w);aspect-ratio:5/7;
+    background:linear-gradient(145deg,#fffef4,#f8edd6 66%,#dfcaa3);
+    border:1px solid #eadcb7;border-radius:.39em;
+    box-shadow:inset 0 0 0 2px #fffbeb,inset 0 0 0 3px #b490575c,0 .22em .35em #021c1ba8;
+    color:#1b1c2c;text-shadow:none;
+    font-family:var(--royal-heading);
+  }
+  .tg-red {color:#ac2020}
+  .tg-card b {position:absolute;top:5%;left:10%;font-size:min(4.7cqi,1.55em);line-height:1}
+  .tg-card b:last-child {inset:auto 10% 5% auto;rotate:180deg}
+  .tg-card i {font:normal min(8.4cqi,3em)/1 'Segoe UI Symbol',serif}
+  .tg-small .tg-card b {font-size:min(3.7cqi,1em)}
+  .tg-small .tg-card i {font-size:min(6cqi,1.75em)}
+  .tg-back {
+    color:#ffd989;
+    background:repeating-linear-gradient(45deg,#ffc26947 0 1px,transparent 1px 6px),
+      repeating-linear-gradient(-45deg,#eeae6547 0 1px,transparent 1px 6px),linear-gradient(110deg,#6b1c22,#b44b32,#671525);
+    box-shadow:inset 0 0 0 2px #f7e4c6,inset 0 0 0 4px #6f2019,inset 0 0 0 5px #efbd6e,0 .2em .4em #0119169e
+  }
+  .tg-back i {
+    display:grid;place-items:center;width:60%;aspect-ratio:1;background:#722121;border:1px solid #edb877;
+    outline:1px solid #edb877;outline-offset:2px;border-radius:50%;
+  }
+  .tg-art .tg-card {rotate:-3deg}
+  .tg-art .tg-card+.tg-card {margin-left:-4cqi}
+  .tg-art .tg-card:first-child {rotate:-14deg;translate:0 .42em}
+  .tg-art .tg-card:nth-child(2) {rotate:-7deg}
+  .tg-art .tg-card:nth-child(4) {rotate:7deg}
+  .tg-art .tg-card:last-child {rotate:14deg;translate:0 .42em}
+  .tg-swap {
+    position:relative;padding:0;border:0;min-height:0;
+    background:none;box-shadow:none;display:block;line-height:1;
+  }
+  .tg-swap[aria-pressed=true] .tg-card {outline:2px solid #ffdb72;translate:0 -.3em;box-shadow:0 0 .82em #ffa420d9}
+  .tg-swap em {
+    position:absolute;bottom:0;left:-2%;right:-2%;padding:.24em 0;
+    font-style:normal;font-size:.92em;background:#6e340b;color:#fff4c8;border:1px solid #ffdb72;border-radius:.3em
+  }
+  .tg-art svg.tg-die {
+    width:min(19cqi,6em);height:auto;margin:.5em;
+    background:linear-gradient(135deg,#fffdf0,#f7deaf);fill:#50201a;
+    border-radius:20%;box-shadow:0 .29em #b38750,0 .6em .7em #031819af;rotate:-12deg;
+  }
+  .tg-art svg.tg-die+svg {rotate:18deg;translate:0 -.4em}
+  .tg-track {height:.46em;background:#021513;border-radius:1em}
+  .tg-track i {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#bd7232,#ffda82)}
+  @container (max-width:410px) {
+    .tg-head {gap:.45em}
+    .tg-head b {font-size:1.29em}
+    .tg-felt {padding:1em}
+    .tg-actions,.tg-bets {gap:.4em}
+    .tg-actions button,.tg-bets button {padding:.65em .4em;min-height:3.45em}
+    .tg-bets b {margin:0}
+    .tg-stack {font-size:.94em}
+  }
+  @container (max-width:315px) {
+    .tg-head b {width:100%}
+    .tg-cards {gap:1.3cqi}
+    .tg-actions button,.tg-bets button {padding:.6em .17em}
+    .tg-back {box-shadow:inset 0 0 0 1px #f7e4c6,inset 0 0 0 2px #6f2019}
+    .tg-back i {outline:none}
+    .tg-footer button {padding:.7em .45em}
+  }
+}
+/* Landscape phones already have the game title and a way out on the felt.
+   Let both hands, the pot and the draw controls fit together. */
+@media (max-height:540px) {
+  #warcamp #wc-panel[data-venue=table] {
+    padding:.68em 1em;
+    header {display:none}
+    .tg-head {margin-bottom:.45em}
+    .tg-head b {font-size:1.33em}
+    .tg-felt {padding:.68em 1.1em}
+    .tg-art {height:5.4em;margin:.3em 0 .7em}
+    .tg-art svg.tg-die {width:4.5em}
+    .tg-art,.tg-cards {--w:min(14.7cqi,4em)}
+    .tg-cards {padding:.15em 0}
+    .tg-cards.tg-small {--w:min(10.5cqi,2.32em)}
+    .tg-card b {font-size:1.08em}
+    .tg-card i {font-size:2em}
+    .tg-small .tg-card b {font-size:.78em}
+    .tg-small .tg-card i {font-size:1.1em}
+    .tg-seat {margin:.23em 0 .18em;padding-bottom:.12em}
+    .tg-actions,.tg-bets,.tg-footer,.tg-result,details {margin-top:.42em}
+    .tg-felt p {margin:.4em 0}
+    .tg-result b {font-size:1.15em}
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.calm) .tg .tg-seat ~ .tg-art .tg-die {animation:tg-roll .24s ease-out}
+  body:not(.calm) .tg .tg-felt:has(.tg-result) .tg-card {animation:tg-reveal .2s ease-out}
+}
+@keyframes tg-roll {
+  0% {transform:translateY(-.58em) rotate(-65deg)}
+  68% {transform:translateY(.14em) rotate(6deg)}
+}
+@keyframes tg-reveal {
+  from {transform:rotateY(80deg)}
+}

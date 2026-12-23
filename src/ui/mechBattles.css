@@ -1,0 +1,130 @@
+#ui #modalBox[data-page=mechBattles] {
+  width:min(960px,95vw);
+  max-height:94dvh;
+  display:block;
+  padding:0;
+}
+.mbPage {
+  --rail:#d6b47659;
+  --inset:clamp(14px,2.2vw,24px);
+  --warm:#ffe3a9;
+  display:grid;
+  grid-template-columns:42% 58%;
+  color:var(--royal-text);
+  letter-spacing:normal;
+}
+.mbPage header,.mbPage footer,.mbMaps {grid-column:1/-1}
+.mbPage header,.mbPage footer {display:flex;align-items:center;gap:16px;padding:15px var(--inset)}
+.mbPage header {background:linear-gradient(100deg,#48342266,#121a24 58%);border-bottom:1px solid var(--rail)}
+.mbPage header svg {width:42px;height:42px;color:var(--royal-gold);filter:drop-shadow(0 2px 3px #000)}
+#ui .mbPage h2 {margin:0;display:block;font:700 clamp(23px,3vw,33px)/1.1 var(--royal-heading);letter-spacing:-.02em;text-transform:none}
+.mbPage header span {font-size:14px;color:var(--dim);margin-left:auto}
+#ui .mbPage header .ghost {font:21px/1 var(--font);padding:5px;width:36px;height:36px}
+.mbPage small {color:var(--royal-gold);font:700 11px/1.3 var(--font);letter-spacing:.15em;text-transform:uppercase}
+.mbMaps {display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:var(--inset) var(--inset) 0}
+.mbPage button[aria-pressed] {border:1px solid #c7c3a443;color:#ded4be;border-radius:7px;box-shadow:var(--royal-rim);background:var(--royal-tile)}
+.mbMaps button {position:relative;isolation:isolate;display:flex;align-items:flex-end;text-align:left;overflow:hidden;min-height:clamp(120px,23vh,209px);padding:16px 19px}
+.mbMaps button img {position:absolute;z-index:-1;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(.67) brightness(.78)}
+.mbMaps button[aria-pressed=true] img {filter:none}
+.mbMaps button:before {content:"";pointer-events:none;position:absolute;inset:0;background:linear-gradient(0deg,#0a0c13f7,#0c1219a8 21%,transparent 65%);z-index:0}
+.mbMaps button[aria-pressed=true]:after {
+  content:"✓";font:700 17px/1 var(--font);display:grid;place-items:center;
+  position:absolute;top:11px;right:12px;width:26px;height:26px;border:1px solid #ffdf92;
+  background:#17130ee3;color:#ffdf92;border-radius:50%
+}
+.mbMaps span {position:relative;text-shadow:0 1px 4px #000}
+.mbMaps strong,.mbPilot strong {display:block;color:var(--royal-text);font:700 clamp(19px,2.5vw,28px)/1.12 var(--royal-heading);margin-top:3px}
+.mbPlan {margin:20px 0 20px var(--inset);align-self:stretch;display:flex;flex-direction:column;gap:10px}
+.mbChart {
+  position:relative;min-height:140px;flex:1;color:#f8cb89;
+  border:1px solid var(--rail);border-radius:6px;
+  background:radial-gradient(ellipse at center,#59412d,#1b1918 85%);
+  box-shadow:inset 0 0 18px #0d0a065c;
+}
+.mbPage[data-field=starfrost] .mbChart {color:#bddeed;background:radial-gradient(ellipse at center,#365469,#121d2a 92%)}
+.mbChart svg {position:absolute;inset:0;width:100%;height:100%}
+.mbPlan p {margin:0;color:var(--dim);font-size:14px;line-height:1.42}
+.mbSetup {display:flex;flex-direction:column;gap:13px;padding:20px var(--inset)}
+.mbModes {display:grid;gap:8px;flex:1}
+.mbModes button {padding:11px 16px 12px 44px;position:relative;text-align:left}
+.mbModes button:before {
+  content:"";position:absolute;left:17px;top:18px;width:11px;height:11px;
+  border:1px solid #c3afa0;transform:rotate(45deg);background:#141117;
+}
+.mbModes button[aria-pressed=true]:before {border-color:var(--warm);background:var(--royal-gold);box-shadow:inset 0 0 0 2px #553613,0 0 7px #ffb4567a}
+.mbModes strong {font:700 19px/1.24 var(--royal-heading)}
+.mbModes span {display:block;color:var(--dim);font:400 14px/1.38 var(--font);margin-top:4px}
+.mbOptions {display:grid;align-items:center;grid-template-columns:minmax(80px,.8fr) repeat(3,1fr);gap:6px}
+.mbOptions button {padding:8px 4px;font:600 14px/1.3 var(--font)}
+.mbPage button[aria-pressed=true] {background:var(--royal-active);color:var(--warm);border-color:var(--royal-gold);box-shadow:0 0 0 1px #af6d2d,0 0 9px #ffa63942}
+.mbPage button[aria-pressed]:is(:hover,:focus-visible) {border-color:#fff0ca;filter:brightness(1.13)}
+.mbPage button:focus-visible {outline:2px solid #fff5c8;outline-offset:2px}
+.mbPage footer {border-top:1px solid var(--rail);background:#0c1119}
+.mbPilot strong {font-size:19px}
+.mbControls {color:var(--dim);font-size:14px}
+.mbPage kbd {font:600 13px var(--font);padding:2px 5px;margin-right:3px;border-radius:4px;border:1px solid var(--rail);color:#ffe9bf;background:#252832}
+#ui .mbPage [data-hangar] {padding:9px 14px;font-size:14px}
+#ui .mbPage [data-arena-start] {margin-left:auto;display:flex;align-items:center;gap:20px;padding:14px 20px;font:700 19px/1.1 var(--royal-heading);text-transform:none;letter-spacing:0}
+.mbPage footer button small {font-size:12px;letter-spacing:.05em;color:#ffeace}
+@media (max-height:690px),(max-width:780px){
+  .mbPage {--inset:14px}
+  .mbPage header,.mbPage footer {padding-block:9px;gap:10px}
+  .mbMaps button {min-height:clamp(92px,22dvh,142px);padding:10px 13px}
+  .mbMaps strong {font-size:21px}
+  .mbSetup {gap:9px;padding-block:13px}
+  .mbPlan {margin-block:13px}
+  .mbModes button {padding:8px 10px 8px 34px}
+  .mbModes button:before {top:14px;left:12px}
+  .mbModes span,.mbPlan p {font-size:13px}
+  .mbModes strong {font-size:17px}
+  .mbOptions button {padding-block:6px;font-size:13px}
+  .mbOptions small {letter-spacing:.075em}
+  .mbControls {display:none}
+  #ui .mbPage [data-arena-start] {padding:12px 16px}
+}
+@media (max-width:650px){
+  .mbPage {display:flex;flex-direction:column}
+  .mbPage header span {display:none}
+  .mbPage header .ghost {margin-left:auto}
+  .mbMaps {gap:8px}
+  .mbMaps strong {font-size:clamp(14px,4.15vw,18px)}
+  .mbMaps small {font-size:10px;letter-spacing:.09em}
+  .mbMaps button {min-height:126px}
+  .mbPlan {margin:12px var(--inset) 0;flex-direction:row;align-items:center}
+  .mbChart {min-height:unset;flex:none;width:40%;aspect-ratio:1.48}
+  .mbPlan p {font-size:12px}
+  .mbPage footer {position:sticky;bottom:0;z-index:1;gap:8px;flex-wrap:wrap}
+  .mbPilot strong {font-size:16px}
+  #ui .mbPage [data-hangar] {padding:9px 8px;font-size:13px}
+  #ui .mbPage [data-arena-start] {font-size:16px;flex-direction:column;gap:4px;flex:1;padding:9px}
+}
+@media (max-width:350px){
+  .mbPage {--inset:9px}
+  .mbPlan {display:none}
+  .mbMaps button {padding:9px}
+}
+@media (min-width:651px) and (max-height:540px){
+  #ui #modalBox[data-page=mechBattles] {width:97vw;max-height:97dvh}
+  .mbPage {--inset:11px;grid-template-columns:35% 65%}
+  .mbPage header,.mbPage footer {padding-block:5px}
+  #ui .mbPage h2 {font-size:21px}
+  .mbPage header svg,#ui .mbPage header .ghost {width:31px;height:31px}
+  .mbMaps {padding-top:6px;gap:9px}
+  .mbMaps button {min-height:clamp(65px,19dvh,100px);padding:6px 12px}
+  .mbMaps button img {object-position:50% 37%}
+  .mbMaps strong {font-size:19px}
+  .mbPlan {gap:4px;margin-block:9px}
+  .mbPlan p {font-size:11px;line-height:1.25}
+  .mbChart {min-height:103px}
+  .mbSetup {gap:6px;padding-block:9px}
+  .mbModes {grid-template-columns:1fr 1fr}
+  .mbModes button {padding:6px 8px}
+  .mbModes button:before {top:11px;left:10px;width:8px;height:8px}
+  .mbModes strong {padding-left:18px;font-size:15px}
+  .mbModes span {font-size:12px;line-height:1.22}
+  .mbOptions button {font-size:13px;padding:6px}
+  #ui .mbPage [data-arena-start] {font-size:16px;padding:9px 16px}
+  .mbPage footer {position:sticky;bottom:0;z-index:1}
+  .mbPilot strong {font-size:16px}
+  .mbPilot small {display:none}
+}

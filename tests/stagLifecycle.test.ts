@@ -1,0 +1,52 @@
+import {it,expect,vi} from 'vitest';
+import {Scene} from 'three/webgpu';
+import {blankBook} from '../src/living/FieldBook';
+import {ClockworkMount} from '../src/living/ClockworkMount';
+vi.mock('../src/warcamp/Guide',()=>({button:vi.fn(),grid:vi.fn()}));
+vi.mock('../src/core/Hunts',()=>({loadHunter:()=>({})}));
+vi.mock('../src/core/Economy',()=>({saveError:'save failed'}));
+it('requires both repair steps and a committed record, and fences local rides upon joining',()=>{
+ const book=blankBook(),commit=vi.fn((n:{fieldBook:typeof book})=>{Object.assign(book,n.fieldBook);return true;});
+ const camp={livingOnline:false,fieldLab:{notes:{book,commit}}};
+ const w:any={x:1,y:2,z:41,visible:true,isGrounded:true,actor:{soldier:{}},yaw:3,emote:vi.fn(),cancelActions:vi.fn()};
+ const g:any={camp,terrain:{heightAt:()=>2},col:{groundTop:()=>0,raycast:()=>false,resolveCircle:()=>false},
+   audio:{play:vi.fn(),award:vi.fn()},gr:{scene:new Scene()}};
+ const m=new ClockworkMount(g,w);
+ const tick=()=>{for(let n=0;n<80;n++)m.tick(1/60,true);};
+ tick();m.use();
+ expect(book.mount).toBeUndefined();
+ commit.mockReturnValueOnce(false);
+ tick();expect(m.use()).toBe('save failed');
+ expect(book.mount).toBeUndefined();
+ tick();m.use();expect(book.mount?.name).toBe('Tinstride');
+ tick();m.use();tick();expect(w.ride.height).toBeCloseTo(1.32);
+ m.use();expect(w.ride).toBeUndefined();
+ tick();m.use();tick();expect(w.ride).toBeDefined();
+ camp.livingOnline=true;
+ tick();expect(w.ride).toBeUndefined();expect(m.prompt()).toBeUndefined();
+ expect(m.select('n1')).toBe('');
+ expect(commit).toHaveBeenCalledTimes(2);
+ m.dispose();expect(g.gr.scene.children.length).toBe(0);
+});
+it('only changes riders on a server snapshot, never saves shared repairs, and unseats on disconnect',()=>{
+ const stable={x:1.6,z:42,yaw:1,phase:'broken',owner:''};
+ const gate:any={sharedFrontier:true,huntId:'A',stable,issueTrail:vi.fn()};
+ const notes={book:blankBook(),commit:vi.fn()};
+ const w:any={x:1,y:2,z:41,visible:true,isGrounded:true,actor:{soldier:{}},yaw:3,emote:vi.fn(),cancelActions:vi.fn()};
+ const g:any={camp:{fieldLab:{notes,region:{gate}}},terrain:{heightAt:()=>2},col:{groundTop:()=>0,raycast:()=>false},
+   audio:{play:vi.fn(),award:vi.fn()},gr:{scene:new Scene()}};
+ const m=new ClockworkMount(g,w);
+ const tick=()=>{for(let n=0;n<80;n++)m.tick(1/60,true);};
+ tick();m.use();expect(gate.issueTrail).toHaveBeenCalledWith('repair');
+ stable.phase='ready';tick();m.use();expect(gate.issueTrail).toHaveBeenCalledWith('ride');
+ expect(w.ride).toBeUndefined();
+ stable.phase='ridden';stable.owner='B';tick();expect(m.prompt()).toBeUndefined();
+ expect(w.ride).toBeUndefined();
+ stable.owner='A';tick();expect(w.ride).toBeDefined();m.use();
+ expect(gate.issueTrail).toHaveBeenCalledWith('park');
+ expect(w.ride).toBeDefined();
+ gate.stable=undefined;tick();expect(w.ride).toBeUndefined();
+ expect(m.prompt()).toBeUndefined();expect(m.panel()).toBe('');
+ expect(notes.commit).not.toHaveBeenCalled();
+ m.dispose();
+});

@@ -1,0 +1,57 @@
+.cel-preview {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  z-index: 92;
+  color: #f4e6cc;
+  font: 13px/1.35 'Segoe UI', sans-serif;
+}
+.cel-preview [hidden] { display: none !important; }
+.cel-preview button, .cel-preview select {
+  background: #24212c;
+  color: inherit;
+  border: 1px solid #786755;
+  border-radius: 5px;
+  font: inherit;
+  padding: 6px 9px;
+  cursor: pointer;
+}
+.cel-preview button:hover, .cel-preview button:focus-visible { border-color: #f1b35b; }
+.cel-preview .cel-hud-toggle { margin-right: 6px; background: #3b291e; border-color: #b88750; min-height: 34px; }
+.cel-preview.cel-on > button { color: #ffd292; border-color: #db9d50; }
+.cel-panel {
+  background: #171520f5;
+  border: 1px solid #786755;
+  border-radius: 8px;
+  width: min(313px, calc(100vw - 24px));
+  max-height: calc(100dvh - 62px);
+  margin-top: 6px;
+  padding: 12px;
+  box-sizing: border-box;
+  overflow: auto;
+  touch-action: pan-y;
+  color-scheme: dark;
+}
+.cel-panel select { width: 100%; }
+.cel-panel h2 { font-size: 14px; margin: 0 0 8px; }
+.cel-actions { display: flex; flex-wrap: wrap; gap: 5px; margin: 9px 0; }
+.cel-panel output { display: block; color: #e6be8b; white-space: pre-line; margin: 6px 0; }
+.cel-panel label {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr) 36px;
+  gap: 5px;
+  align-items: center;
+  min-height: 25px;
+}
+.cel-panel label span { text-align: right; font-variant-numeric: tabular-nums; }
+.cel-preview input { accent-color: #efa957; min-width: 0; }
+.cel-panel input[type='checkbox'] { justify-self: start; }
+.cel-compare { position: fixed; z-index: 1; --split: 50%; background: #171520; overflow: hidden; }
+.cel-compare canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cel-compare canvas:nth-child(2) { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+.cel-compare i { position: absolute; background: #f4e6cc; left: var(--split); width: 2px; height: 100%; }
+.cel-compare span { position: absolute; top: 14px; background: #171520e8; padding: 7px 12px; border-radius: 5px; }
+.cel-before { left: 14px; }
+.cel-after { right: 14px; }
+.cel-compare input { position: absolute; left: 5%; width: 90%; bottom: 60px; }
+.cel-compare button { position: absolute; left: 50%; bottom: 15px; transform: translateX(-50%); }

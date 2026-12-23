@@ -1,0 +1,30 @@
+.blackwake:is([data-mode=atlas],[data-mode=map]) .bw-shade{background:linear-gradient(110deg,#091924fa,#071b29e8 70%,#031322dc)}
+.blackwake:is([data-mode=atlas],[data-mode=map]) .bw-sheet{width:min(90vw,85em);padding:3vh 0;margin:auto}
+.blackwake .bw-chart{display:grid;grid-template-columns:56fr 44fr;gap:3vw;align-items:center}
+.blackwake .bw-chart>svg{display:block;width:100%;height:56vh}
+.blackwake[data-mode=map] .bw-chart{grid-template-columns:39fr 61fr}
+.blackwake .bw-legend{display:grid;grid-template-columns:1fr 1fr;gap:.25em 1em;margin:.9em 0}
+.blackwake .bw-legend b{display:inline-block;text-align:center;width:1.4em}
+.blackwake .bw-land{position:relative;aspect-ratio:12/7;border:1px solid #edc996;box-shadow:0 10px 35px #030f1a}
+.blackwake .bw-land>svg{position:absolute;inset:0;width:100%;height:100%}
+.blackwake .bw-land button{position:absolute;transform:translate(-50%,-50%);padding:.45em .4em;max-width:31%;font-size:clamp(11px,.95vw,17px)}
+.blackwake .bw-land button[aria-pressed=true]{border-color:#fff0b8;background:#125a5e;outline:2px solid #fff0b8}
+.blackwake .bw-land b{color:var(--brass);white-space:nowrap}
+.blackwake .bw-corner{display:flex;gap:5px}
+.blackwake.bw-touch .bw-corner button{min-width:3em;padding:.4em}
+.blackwake .bw-mobile [data-pad=melee]{right:calc(1.45 * var(--btn));bottom:calc(13% + 1.45 * var(--btn))}
+.blackwake.bw-touch .bw-field .bw-mag{right:calc(var(--x) + 10.5em)}
+.blackwake.bw-touch .bw-field .bw-mag span{display:none}
+.blackwake.bw-touch .bw-field .bw-mag strong{font-size:1.5em}
+.blackwake.bw-touch .bw-field .bw-boss{width:30%;left:35%}
+.blackwake .bw-health em[data-ref=shield]{background:#86d4f2}
+@media(max-height:530px){
+  .blackwake .bw-chart{font-size:.9em}
+  .blackwake .bw-land button{font-size:10px}
+  .blackwake .bw-legend{font-size:.94em}
+}
+@media(max-width:680px) and (orientation:portrait){
+  .blackwake .bw-chart,.blackwake[data-mode=map] .bw-chart{display:block}
+  .blackwake .bw-land{margin:1em 0}
+  .blackwake .bw-chart>svg{height:39vh}
+}

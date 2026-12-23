@@ -1,0 +1,14 @@
+.watchChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(114px,1fr));gap:4px;margin:6px 0}
+#command.observing{background:none}
+#command.observing>.dep-head,#command.observing>.dep-body{display:none}
+#watchView[hidden]{display:none!important}
+#watchView:not([hidden]){position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;flex-direction:column;touch-action:none;padding:12px;z-index:4}
+#watchView strong,#watchView nav{background:#1c211ff2;border:1px solid #8f7950;color:#f1e8d5;border-radius:8px;padding:6px 10px;font-size:13px;display:flex;gap:5px}
+#watchView nav{flex-direction:row;width:auto;height:auto;position:static}
+#watchView nav button{background:#30372f;color:#f1e8d5;border:1px solid #8f7950;padding:6px 10px;min-width:42px;min-height:42px;border-radius:4px;cursor:pointer}
+#watchView button:hover,#watchView button:focus-visible{background:#725b33}
+#watchView .horizon{pointer-events:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:26px;color:white;text-shadow:0 1px 3px #111}
+#watchView.mapOnly:not([hidden]){inset:auto auto 0 50%;transform:translateX(-50%);width:max-content;padding:3px;gap:2px}
+#watchView.mapOnly :is(.horizon,[data-action=left],[data-action=right],[data-action=zoom]){display:none}
+#watchView.mapOnly strong{font-size:11px;padding:3px}
+#watchView.mapOnly nav{padding:3px}

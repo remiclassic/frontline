@@ -1,0 +1,59 @@
+#warcamp #wc-panel[data-page=stitches] {
+  --st-line:#cfb78040;
+  #wc-title {color:#fff1cd;text-shadow:0 2px 5px #060910;animation:none}
+  .st-room {display:grid;gap:.55em;container-type:inline-size}
+  .st-tools,.st-row,.st-filters,.st-pages,.st-heading,.st-person {display:flex;align-items:center;gap:.42em}
+  .st-row,.st-tools {flex-wrap:wrap}
+  .st-heading,.st-tools {justify-content:space-between}
+  .st-tools b,.st-tools>span,.st-person {color:#ffdf99}
+  .st-tools small,.st-room small {margin:0;font-weight:500;font-size:.88em;line-height:1.32}
+  .st-row button,.st-filters button {flex:1 1 auto}
+  .st-room button {padding:.52em .65em;font-size:.95em;min-height:2.25em}
+  .st-room button[aria-pressed=true] {border-color:#f2c36b;background:linear-gradient(150deg,#573f28,#352938);box-shadow:0 0 .34em #cf81294d;color:#ffebbc}
+  .st-room button:focus-visible {outline:2px solid #97fffb;outline-offset:2px}
+  .st-pages {white-space:nowrap}
+  .st-pages button {min-width:2.5em;font-size:1em}
+  .st-filters {flex-wrap:wrap;gap:.24em}
+  .st-filters button {font-size:.87em;padding:.39em .46em}
+  .st-person {justify-content:center;letter-spacing:.13em}
+  .st-person button {padding:.42em;min-width:0}
+  .st-person button svg {width:1em;height:1em}
+  .st-cards,.st-pieces {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.39em}
+  .st-cards .st-card,.st-pieces button {text-align:left;justify-content:flex-start;gap:.52em}
+  .st-card svg.st-crest {width:2.42em;height:2.72em;flex:none;filter:drop-shadow(0 .1em .15em #0009)}
+  .st-card span,.st-pieces span {min-width:0}
+  .st-card small,.st-pieces small {display:block;margin-top:.16em}
+  .st-detail,.st-equipped {display:grid;gap:.55em;border:1px solid var(--st-line);padding:.7em .85em;border-radius:.6em;background:#100f1d85}
+  .st-detail[hidden] {display:none}
+  .st-detail {border-top:3px solid var(--st-cloth);background:linear-gradient(135deg,color-mix(in srgb,var(--st-cloth) 16%,#141520),#151723 80%)}
+  .st-heading b {font:bold 1.36em/1.13 var(--royal-heading);display:block;margin-top:.1em}
+  .st-heading button {flex:none}
+  .st-goal {line-height:1.37;color:#eee7d7}
+  .st-goal strong,.st-detail summary {color:#fad59c}
+  .st-detail summary {cursor:pointer;padding:.18em 0}
+  .st-detail details {font-size:.94em;line-height:1.4;color:#dbd7ca}
+  .st-alert,.st-confirm {line-height:1.38;color:#ffe4ac;background:#46392d66;padding:.4em .55em;border:1px solid var(--st-line);border-radius:.35em}
+  .st-confirm .st-row {margin-top:.55em}
+  .st-meter,.st-cost {display:flex;align-items:center;gap:.45em;margin:.3em 0 0;color:#ffdfa0;font-variant-numeric:tabular-nums}
+  .st-meter progress {flex:1;min-width:0;height:.64em;accent-color:#efc671}
+  .st-cost {flex-wrap:wrap;font-size:.92em;margin-bottom:.35em}
+  .st-cost span {padding:.18em .45em;background:#080b1599;border-radius:.3em;color:#d5cec6}
+  .st-cost b {color:#ffb69b}
+  .st-cost [data-ready=true] b,.st-room [data-tier="1"] {color:#97e5bd}
+  .st-room [data-tier="2"] {color:#9ddfe6}
+  .st-room [data-tier="3"] {color:#aacaff}
+  .st-room [data-tier="4"] {color:#dfbafd}
+  .st-room [data-tier="5"] {color:#ffdb82}
+  @container(max-width:380px) {
+    .st-card svg.st-crest {width:1.65em;height:2em}
+    .st-room .st-card,.st-pieces button {font-size:.88em;padding:.45em;gap:.32em}
+    .st-detail {padding:.62em}
+    .st-tools {font-size:.9em}
+    .st-filters button {min-height:2.6em}
+  }
+}
+#warcamp #wc-panel[data-page=rumour] .wc-speech {font:1.18em/1.5 var(--royal-heading);color:#ffe2a9}
+#warcamp #wc-panel[data-page=stitches] .wc-fitnote:empty {display:none}
+@media(max-height:520px) {
+  #warcamp #wc-panel[data-page=stitches] .st-person {font-size:.84em}
+}

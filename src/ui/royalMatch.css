@@ -1,0 +1,222 @@
+/* Match screens use the War Table palette. Team colours on the map, status
+   messages and scoreboards still come from the current accessibility palette. */
+#ui :is(#deploy, #command:not(.observing)) {
+  background: linear-gradient(180deg,#0b1018f7,#090e15bf 28%,#080c14d6);
+}
+/* Put the landscape in the free space between the title and the score. */
+@media (min-width: 800px) {
+  #ui :is(#deploy, #command) .dep-head > div:first-child { order: -1 }
+  #ui :is(#deploy, #command) .dep-head::before {
+    content: "";
+    align-self: stretch;
+    flex: 1;
+    margin-block: -8px -4px;
+    background: url(/warcamp/march.webp) center 32% / cover;
+    mask-image: linear-gradient(90deg,transparent,#000b 48%,#000c 60%,transparent);
+    pointer-events: none;
+  }
+}
+@media (max-width: 1120px) {
+  #ui #command .dep-head::before { content: none }
+}
+#ui :is(#deploy, #command) .dep-head h2 {
+  color: var(--royal-text);
+  font-family: var(--royal-heading);
+  letter-spacing: .025em;
+  text-shadow: 0 2px 4px #04050a;
+}
+#ui :is(#deploy, #command) .mode {
+  color: var(--royal-gold);
+  letter-spacing: .13em;
+  text-shadow: 0 1px 4px #030508;
+}
+#ui :is(#deploy, #command) .dep-score { font-variant-numeric: tabular-nums; text-shadow: 0 2px 5px #07090e }
+
+/* Gilt frames stay outside the live chart and its pointer targets. */
+#ui :is(#deploy, #command, #mapOverlay) :where(.panel, .dep-map, .legend, #depBrief),
+#ui :is(#mapMenu, #watchView nav, #watchView strong, #spectate, #postNotice),
+#ui #pause .box, #ui .sb.panel {
+  background: var(--royal-panel);
+  border-color: var(--royal-rule);
+  border-radius: 10px;
+  box-shadow: inset 0 1px #f2cc8470, inset 0 0 0 3px #07090d66, 0 4px 16px #02030580;
+  scrollbar-color: var(--royal-rule) #0c1017;
+}
+#ui :is(#deploy, #command) .dep-map {
+  outline-color: var(--royal-rule);
+  background: radial-gradient(ellipse at center, #433723, #13181ffd 76%);
+}
+#ui :is(#deploy, #command, #mapOverlay) canvas {
+  border-color: #b58b52;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px #08090b, 0 4px 20px #02030480;
+}
+#ui :is(#deploy, #command, #mapOverlay) .panel h3 {
+  color: var(--royal-gold);
+  letter-spacing: .11em;
+}
+#ui :is(#deploy, #command) .panel h3::before {
+  content: "";
+  display: inline-block;
+  width: .55em;
+  height: .55em;
+  transform: rotate(45deg);
+  margin: 0 .72em .1em .14em;
+  background: linear-gradient(135deg,#fff4b3,#eba446);
+}
+#ui :is(#deploy, #command) :where(.card .ico:not(.portrait-frame), #deployView, #classInfo .load span, .post-route) {
+  background: #0a0e168c;
+  border-radius: 5px;
+}
+#ui :is(#deploy, #command) .card .ico:not(.portrait-frame) {
+  color: var(--royal-gold);
+  border-color: var(--royal-rule);
+  font: bold 13px var(--royal-heading);
+}
+#ui :is(#factions, #spawns, #cmdSquads) .card + .card { margin-top: 5px }
+#ui :is(#deploy, #command) .card b { text-transform: none; letter-spacing: .012em }
+#ui :is(#deploy, #command) .card:has(.portrait-frame) { border-radius: 8px }
+#ui :is(#deploy, #command) .card.sel::before { display: none }
+#ui #deploy #kitOpen, #ui #deploy #depShop, #ui #watchView nav button {
+  background: var(--royal-tile);
+  color: var(--royal-gold);
+  border-color: var(--royal-rule);
+  box-shadow: var(--royal-rim);
+  letter-spacing: .03em;
+}
+#ui #deployView button[aria-pressed=true], #ui #command .ghost.on,
+#ui #mapMenu button:hover, #ui #watchView nav button:is(:hover,:focus-visible), #ui #deploy #kitOpen:hover {
+  background: var(--royal-active);
+  color: var(--royal-text);
+  border-color: var(--royal-gold);
+  box-shadow: inset 0 -2px #eca448, inset 0 -6px 12px #ff9f3426;
+}
+#ui #command .map-hint, #ui #command .mt-ref, #ui #deploy #trailPlan button {
+  color: var(--royal-text);
+  border: 1px solid var(--royal-rule);
+  border-radius: 6px;
+  background: var(--royal-panel);
+}
+#ui #deploy #trailPlan button:is(:hover,:focus-visible) { background: var(--royal-active) }
+#ui #deploy #trailHint { color: var(--dim) }
+.touch #ui #mapOverlay .map-side h3 { background: var(--royal-panel) }
+#ui :is(#mapOverlay, #command) .mt-ref:empty { display: none }
+#ui #deploy #deployBtn:not(:disabled), #ui #command #postLeave, #matchShop .mc-buy:not(:disabled) {
+  color: var(--royal-text);
+  font-family: var(--royal-heading);
+  font-weight: bold;
+  text-shadow: 0 2px 3px #411a04;
+  letter-spacing: .055em;
+  border-radius: 8px;
+  border: 1px solid #f3b654;
+  background: var(--royal-action);
+  box-shadow: var(--royal-glow);
+}
+
+/* Use the stronger brass frame on the map and brief prompts. */
+#hud {
+  --glass: linear-gradient(156deg,#232934d9,#0a0d15e8);
+}
+#hud :is(#vitals,#weapon,#vehHud,#train,#prompt,#timer,.tick-row) {
+  background: var(--glass);
+  border-color: #dcae6b88;
+  border-radius: 8px;
+  box-shadow: inset 0 1px #ffdf9d29, 0 2px 7px #0005;
+}
+#hud .tick-row { outline: 1px solid #dcae6b75 }
+#hud :is(.tick .bar,.sm,.kf,.slot) { border-radius: 4px }
+#hud .sm { background: linear-gradient(100deg,#131921f5,#0c0f17b3) }
+#hud .slot.on { background: var(--royal-active) }
+#hud :is(#minimap,#prompt) { border-color: #d5a759; border-radius: 7px; box-shadow: 0 0 0 2px #120f0aae, 0 4px 10px #0006 }
+#hud #timer { color: var(--royal-gold); letter-spacing: .08em }
+#hud #toast b, #downed h2, #spectate .sp-name {
+  font-family: var(--royal-heading);
+  letter-spacing: .055em;
+  text-shadow: 0 2px 6px #020305;
+}
+#touch .t-more { background: var(--royal-panel); border: 1px solid var(--royal-rule) }
+#touch .t-btn:not(.on,.t-map,.t-swap,.big,.ctx) {
+  background: linear-gradient(#232a34b5,#0c1019bf);
+  border-color: #f6c87fa6;
+  box-shadow: inset 0 1px #fffc, 0 1px 5px #09060344;
+}
+#touch .t-btn.on { background: var(--royal-active); color: var(--royal-text); box-shadow: var(--royal-glow) }
+
+/* Pause menu. */
+#ui #pause .box { --inset: 22px; padding: var(--inset); border-color: #bc8a4a }
+#ui #pause h2 {
+  margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 6px;
+  padding: .65em var(--inset);
+  font-family: var(--royal-heading);
+  letter-spacing: -.02em;
+  text-shadow: 0 2px 4px #050507;
+  color: var(--royal-text);
+  background: linear-gradient(90deg,#11151c 5%,#171b20de 32%,#110d0b26 80%),
+              url(/warcamp/campaign.webp) center / cover;
+  border-bottom: 1px solid #cd9c5d;
+}
+#ui #pause .btn {
+  display: flex;
+  align-items: center;
+  gap: .9em;
+  font-size: 16px;
+  line-height: 1.1;
+  text-transform: none;
+  letter-spacing: .01em;
+}
+#ui #pause .btn.primary { font: bold 20px var(--royal-heading); gap: .72em }
+#ui #pause .wt-icon {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  filter: drop-shadow(0 1px 2px #060405a8);
+  pointer-events: none;
+}
+#ui #pause [data-act=quit] { border-color: var(--royal-rule); color: var(--royal-gold) }
+@media (max-height: 625px), (max-width: 500px) {
+  #ui #pause .box { --inset: 12px; gap: 5px }
+  #ui #pause h2 { padding-block: .4em; margin-bottom: 3px }
+  #ui #pause .btn { padding: 6px 10px; font-size: 14px; gap: 8px }
+  #ui #pause .btn.primary { font-size: 16px }
+  #ui #pause .wt-icon { width: 17px; height: 17px }
+}
+.touch #ui #pause .box { --inset: 12px }
+
+/* Debrief. Keep the buttons outside the scrolling roster and retain the
+   victory and defeat colours on the title and both teams. */
+#ui #results {
+  background: radial-gradient(ellipse at center,#100e12d9 19%,#080c14a6),
+              linear-gradient(#0f12194f,#0c1019e6 86%), url(/warcamp/march.webp) center / cover;
+}
+#ui #results h1 {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .22em;
+  font-family: var(--royal-heading);
+  letter-spacing: -.03em;
+  margin-right: 0;
+  text-shadow: 0 2px 6px #000c;
+}
+#ui #results h1 svg { height: 1.15em; width: .86em; filter: drop-shadow(0 1px 2px #000b) }
+#ui #results h1 svg:last-child { transform: scaleX(-1) }
+#ui #results .sub { color: var(--royal-text); letter-spacing: .14em; text-align: center }
+#ui #results .stat {
+  text-align: center;
+  background: var(--royal-tile);
+  border-color: #d2b88870;
+  border-radius: 7px;
+  box-shadow: var(--royal-rim);
+}
+#ui #results .stat:first-child { background: var(--royal-active); border-color: var(--royal-gold) }
+#ui #results .stat b { color: var(--royal-text) }
+#ui #results .stat i { letter-spacing: .09em }
+#ui #results .xp .bar i { background: linear-gradient(90deg,#c67c26,#ffdf82); box-shadow: 0 0 7px #ffbd425c }
+#ui #results .acts { background: none }
+#ui :is(#scoreboard, #results) .sb h4 { letter-spacing: .065em }
+#ui :is(#scoreboard, #results) .sb tr.me { background: linear-gradient(90deg,#d4993b2b,transparent) }
+#ui :is(#scoreboard, #results) .sb tr.me td { color: var(--royal-gold) }
+body:not(.touch) #scoreboard .sb:has(tr:nth-child(28)) td { padding-block: 1px }
+@media (max-height: 520px), (max-width: 780px) {
+  #ui #results :is(.sub,.stat i) { letter-spacing: .025em }
+}

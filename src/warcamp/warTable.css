@@ -1,0 +1,836 @@
+/* Fit the table to the live camp view. Keep the landscape
+   outside it clickable, including the space between the table and Play. */
+#warcamp #wc-shade:has([data-page=command]) {
+  background: none;
+  padding: 0;
+}
+
+/* One geometry for the sidebar and the space reserved beside it. The panel
+   scrolls independently, including in the fitting room and on the map. */
+#warcamp #wc-shade {
+  --table-base: max(12px,min(1.975vh,1.23vw));
+  --table-size: calc(var(--table-base) * var(--menu-fit,1));
+  --table-height: calc(47.3 * var(--table-size));
+  --table-top: calc((100vh - var(--table-height)) / 2);
+  --table-footer: calc(8.1 * var(--table-size));
+  --rail-width: calc(6.6 * var(--table-size));
+  --rail-gap: var(--table-size);
+  --panel-left: calc(env(safe-area-inset-left) + var(--rail-width) + var(--rail-gap));
+  --panel-width: calc(37.85 * var(--table-size));
+
+  @media (min-width:976px) and (min-height:586px) and (aspect-ratio > 11/10) {
+    body:not(.touch) & {
+      --table-base: clamp(12px,min(1.975vh,1.11vw),var(--camp-size));
+      --table-size: min(max(12px,2.04vh),max(12px,1.11vw),calc(var(--table-base) * var(--menu-scale,1)));
+      /* The full toolbar returns above 1550px. Reserve its wider button gaps. */
+      @media (min-width:1551px) {
+        --table-size: min(max(12px,2.04vh),1.065vw,calc(var(--table-base) * var(--menu-scale,1)));
+      }
+      --table-top: min(var(--gap),calc((100vh - var(--table-height)) / 2));
+    }
+  }
+
+  @media (max-height: 585px), (max-width: 975px) {
+    --table-base: clamp(10px,min(2.65vh,1.36vw),12px);
+    --table-height: min(96vh,calc(47 * var(--table-size)));
+    --table-footer: calc(5.4 * var(--table-size));
+  }
+  @media (max-width: 745px), (max-height: 360px) {
+    --rail-width: calc(6.15 * var(--table-size));
+    --rail-gap: calc(.52 * var(--table-size));
+    --panel-width: calc(33.33 * var(--table-size));
+    --table-footer: calc(4.53 * var(--table-size));
+  }
+}
+
+#warcamp #wc-shade:has(> #wc-rail:not([hidden])):not(:has([data-page=command])) {
+  align-items: flex-start;
+  padding: var(--table-top) max(var(--gap),env(safe-area-inset-right)) var(--table-top) var(--panel-left);
+
+  #wc-panel { min-width: 0; max-width: 100% }
+  #wc-panel:not([data-page=map],[data-page=quick],[data-page=mechs]) { width: var(--list-width,var(--panel-width)) }
+  #wc-panel:has(.wc-fitting) { width: min(46vw,var(--panel-width)) }
+  .wc-showcase { left: calc(var(--panel-left) + min(46vw,var(--panel-width)) + var(--gap)) }
+  @media (max-width: 640px) and (orientation: landscape) {
+    .wc-showcase .wc-fitrow { justify-content: center }
+    .wc-showcase .wc-fitrow button { padding-inline: .25em }
+  }
+}
+
+#warcamp #wc-shade:has([data-page=mechs]) {
+  background: linear-gradient(90deg,#080b11c4,transparent 60%);
+  #wc-panel[data-page=mechs] { width: min(37vw,30em) }
+  #wc-panel header { font-size: min(1em,1.06vw) }
+  .wc-lenses {
+    display:flex;
+    gap:.32em;
+    margin-top:.66em;
+    button { flex: 1 0 auto; justify-content: center; padding: .8em .4em; font-size: .92em }
+  }
+  #wc-panel .wc-stage { display: flex; align-items: center; gap: .5em; font-size: .95em }
+  #wc-panel p strong { white-space: nowrap }
+  .wc-stage::before {
+    content:"";
+    width:.58em;
+    height:.58em;
+    border-radius:50%;
+    background:#9ae3b2;
+    box-shadow:0 0 .54em #84ffb9b0;
+  }
+  .wc-stage strong { border-right:1px solid #aa855b; padding-right:.5em }
+  @media (max-aspect-ratio:11/10), (max-width:560px) {
+    background: linear-gradient(0deg,#080b11b0,transparent 60%);
+    #wc-panel[data-page=mechs] { max-height: 57%; width: min(100%,32em) }
+    #wc-panel header { font-size: 1em }
+    #wc-panel .wc-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  }
+  @media (min-width:561px) and (max-width:860px) and (aspect-ratio > 11/10) {
+    #wc-panel[data-page=mechs] { width: 41vw }
+    #wc-panel header { font-size: .91em }
+    #wc-panel .wc-seal { display: none }
+    #wc-panel .wc-lenses { flex-wrap: wrap }
+  }
+  @media (max-height:530px) and (min-width:561px) {
+    #wc-panel :is(.wc-speech,.wc-grid small) { display:none }
+    #wc-panel h3 { margin-top:.33em }
+    #wc-panel header { margin-bottom:.5em }
+    #wc-panel .wc-grid button { padding:.52em; min-height:3em }
+  }
+  @media (max-width:600px) {
+    #wc-panel .wc-grid { margin-bottom:0 }
+    #wc-panel .wc-grid button { padding:.49em; min-height:3em }
+  }
+}
+
+#warcamp :is(#wc-rail,#wc-panel[data-page=command]) {
+  --cream: #fff4dc;
+  --metal: linear-gradient(120deg, #fff0a1, #9b5f25 28%, #efab4d 55%, #9c632c 82%, #ffe498);
+  --cut: polygon(.65em 0,calc(100% - .65em) 0,100% .65em,100% calc(100% - .65em),
+                 calc(100% - .65em) 100%,.65em 100%,0 calc(100% - .65em),0 .65em);
+  --edge: max(1px,.09em);
+  font-size: var(--table-size);
+  color: var(--cream);
+  text-shadow: 0 .08em .15em #080507;
+}
+
+#warcamp #wc-rail {
+  position: absolute;
+  z-index: 1;
+  top: var(--table-top);
+  left: env(safe-area-inset-left);
+  width: var(--rail-width);
+  height: calc(var(--table-height) - var(--table-footer));
+  display: grid;
+  grid-template-rows: repeat(7,minmax(0,1fr));
+  margin: 0;
+  gap: 0;
+  background: var(--metal);
+  clip-path: var(--cut);
+  padding: var(--edge);
+  --wt-icon-top: #fff0cb;
+  --wt-icon-mid: #eacb97;
+  --wt-icon-bottom: #dca658;
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: var(--edge);
+    clip-path: var(--cut);
+    background: linear-gradient(100deg,#141820,#0d1017 54%,#151820);
+  }
+  button {
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    gap: .38em;
+    font-size: 1.04em;
+    font-weight: 500;
+    line-height: 1.15;
+    text-shadow: inherit;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border-radius: .48em;
+    touch-action: manipulation;
+    transition: filter .14s;
+  }
+  button svg { width: 2.13em; height: 2.13em; filter: drop-shadow(0 .08em .06em #080408b0) }
+  button + button::before {
+    content: "";
+    position: absolute;
+    inset: 0 12% auto;
+    height: 1px;
+    background: linear-gradient(90deg,transparent,#dabc8136,transparent);
+  }
+  button:is(:hover,:focus-visible) { background: #b2743630; filter: brightness(1.2) }
+  button:focus-visible { outline: .14em solid #fff4cf; outline-offset: -.22em }
+  button:active { filter: brightness(.9) }
+  button[aria-current] {
+    --wt-icon-mid: #ffdc80;
+    --wt-icon-bottom: #e6a83e;
+    background: linear-gradient(#15110e,#3f2b16 65%,#87501c);
+    box-shadow: 0 .09em .45em #ffaf41, inset 0 -.11em .09em #ffdd75, inset 0 -.42em .58em -.25em #ffb543;
+    color: #fff6df;
+  }
+  button[aria-current]::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - .42em);
+    right: 0;
+    width: .46em;
+    height: .84em;
+    clip-path: polygon(100% 0,100% 100%,0 50%);
+    background: #ffedaf;
+  }
+  @media (max-height: 585px), (max-width: 975px) {
+    button { gap: .17em }
+    button svg { width: 1.88em; height: 1.88em }
+  }
+  @media (max-width: 745px), (max-height: 360px) {
+    button { font-size: .96em }
+  }
+}
+
+/* A horizontal dock leaves room for all seven labels in portrait. */
+@media (max-aspect-ratio: 11/10), (max-width: 560px) {
+  #warcamp #wc-shade {
+    --table-base: clamp(10px,min(2.68vw,1.74vh),16px);
+    --dock-height: calc(5.5 * var(--table-size));
+    --dock-bottom: max(5px,env(safe-area-inset-bottom));
+    --dock-space: calc(var(--dock-height) + var(--dock-bottom) + 6px);
+  }
+  #warcamp #wc-rail {
+    top: auto;
+    bottom: var(--dock-bottom);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(100%,39em);
+    height: var(--dock-height);
+    grid-template: 1fr / repeat(7,minmax(0,1fr));
+    button { font-size: min(.98em,2.64vw); gap: .38em }
+    button + button::before { inset: 12% auto; left: 0; width: 1px; height: auto; background: #dabc8126 }
+    button[aria-current]::after { top: 0; right: calc(50% - .42em); width: .84em; height: .46em; clip-path: polygon(0 0,100% 0,50% 100%) }
+  }
+  #warcamp #wc-shade:has(> #wc-rail:not([hidden])):not(:has([data-page=command])) {
+    padding: max(8px,env(safe-area-inset-top)) 8px var(--dock-space);
+    align-items: flex-end;
+    justify-content: center;
+
+    #wc-panel:not([data-page=map],[data-page=quick],[data-page=mechs]) { width: min(100%,calc(39 * var(--table-size))) }
+    #wc-panel:has(.wc-fitting) { width: 100%; max-height: 56% }
+    .wc-showcase { left: var(--gap); top: 1.5vh; bottom: calc(57vh + .43 * var(--dock-space)) }
+  }
+  #warcamp #wc-shade:has([data-page=command]) { padding-bottom: var(--dock-space) }
+}
+
+#warcamp #wc-panel[data-page=command] {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  border: none;
+  outline: none;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(90deg,#080c11fa 0,#0a0d14e8 21em,#100e12ad 34em,transparent 49em),
+              linear-gradient(0deg,#0b090f80,transparent 35%),linear-gradient(115deg,#271e330e,#903c1112);
+  overflow: hidden;
+
+  button {
+    position: relative;
+    border: none;
+    outline: none;
+    background: transparent;
+    border-radius: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+    min-height: 0;
+    font-weight: 500;
+    text-shadow: inherit;
+    color: inherit;
+    transition: filter .16s, box-shadow .16s;
+    touch-action: manipulation;
+  }
+  button:hover { filter: brightness(1.2) }
+  button:active { filter: brightness(.9) }
+  button:focus-visible { outline: .14em solid #fff4cf; outline-offset: .1em; z-index: 2 }
+  button svg {
+    width: 2.65em;
+    height: 2.65em;
+    filter: drop-shadow(0 .08em .06em #080408b0);
+  }
+  button span { display: block; min-width: 0 }
+  button b, button small { display: block; line-height: 1.14 }
+  button b { font-weight: 600 }
+  button small { margin: .26em 0 0; color: #e5dbcb; font-size: 1em; font-weight: 350 }
+
+  .wt-layout {
+    display: grid;
+    grid-template-columns: var(--rail-width) var(--rail-gap) var(--panel-width);
+    grid-template-rows: 8.25em 31.35em 1.7em 6em;
+    width: max-content;
+    height: var(--table-height);
+    margin-left: env(safe-area-inset-left);
+    pointer-events: auto;
+  }
+
+  .wt-board::before, .wt-campaign::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: var(--edge);
+  }
+
+  .wt-intro {
+    grid-column: 3;
+    grid-row: 1;
+    position: relative;
+    isolation: isolate;
+    padding: .25em 0 0 8.15em;
+    background: linear-gradient(90deg,#13151afc,#0f1219f5 58%,#151110be 85%,transparent);
+    border-radius: 1.2em 1.2em 0 0;
+  }
+  .wt-intro::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg,#604c36,#ac8e5d 50%,transparent 89%) top left / 100% var(--edge) no-repeat;
+    border-radius: inherit;
+    z-index: -1;
+  }
+  .wt-intro::after {
+    content: "";
+    position: absolute;
+    inset: 1.65em -.48em -1em auto;
+    width: 13em;
+    background: url(/warcamp/scroll.webp) center top / 100% auto no-repeat;
+    mask-image: linear-gradient(110deg,transparent 12%,#000 68%);
+    transform: rotate(8deg) skewX(-5deg);
+    opacity: .9;
+    z-index: -1;
+    filter: brightness(.74) drop-shadow(.12em .15em .16em #160906);
+  }
+  .wt-rowan {
+    position: absolute;
+    left: -.55em;
+    top: -.72em;
+    height: 8.8em;
+    width: 8.55em;
+    background: url(/warcamp/rowan.webp) bottom center / contain no-repeat;
+    filter: drop-shadow(0 -.07em .03em #efbd72) drop-shadow(0 .18em .24em #080505);
+  }
+  .wt-intro h2 {
+    font: bold 2.27em/1.24 Georgia, 'Times New Roman', serif;
+    color: var(--cream);
+    letter-spacing: -.025em;
+    white-space: nowrap;
+    text-shadow: 0 .05em .08em #090607, 0 .08em .24em #130e0a;
+  }
+  .wt-intro h2::after {
+    content: "";
+    display: block;
+    height: 1px;
+    margin: .09em 0 0 -.45em;
+    background: linear-gradient(90deg,#72533155,#c79352 24%,transparent 70%);
+  }
+  .wt-intro p {
+    width: 20em;
+    max-width: 88%;
+    font-size: 1.15em;
+    font-weight: 350;
+    line-height: 1.36;
+    color: #f9f1e1;
+    margin: .61em 0 0 .55em;
+    text-shadow: 0 .07em .12em #080507,0 0 .25em #080507;
+  }
+  .wt-intro strong { color: #ffcb64; font-weight: 650 }
+
+  .wt-board {
+    grid-column: 3;
+    grid-row: 2;
+    position: relative;
+    display: grid;
+    grid-template-rows: 5.72em 1fr 3.65em;
+    padding: 1.22em 1.4em .58em .66em;
+    min-height: 0;
+    isolation: isolate;
+    background: linear-gradient(138deg,#52493f,#171b23 17%,#625446 60%,#383a40 92%);
+    clip-path: var(--cut);
+  }
+  .wt-board::before {
+    clip-path: var(--cut);
+    background: linear-gradient(142deg,#181616,#0c0f15 25%,#0b0e12 75%,#1a1f25);
+    box-shadow: inset 0 0 1.5em #030303;
+  }
+  .wt-quick {
+    gap: 1.28em;
+    padding: 0 .9em 0 1.46em;
+    background:
+      linear-gradient(90deg,#35200c 0,#211910 38%,#201a17 49%,#16131aa6 62%,#18152022 84%),
+      linear-gradient(0deg,#d9953c4d,transparent 45%),
+      url(/warcamp/march.webp) center right / 52% 100% no-repeat, #24170f;
+    border: .15em solid #ffde82;
+    border-radius: .77em;
+    box-shadow: inset 0 0 .12em .06em #ffb545,inset 0 -.25em .85em #ff9c3380,
+                0 0 .26em #ffb02b,0 0 .85em #f57b21ad,0 .2em .6em #060100;
+    color: #fff0c7;
+    --wt-icon-mid: #ffdb7b;
+    --wt-icon-bottom: #dd8b2b;
+  }
+  .wt-quick svg { width: 3.14em; height: 3.14em }
+  .wt-quick b { font: bold 1.63em/1.13 Georgia,serif; letter-spacing: -.02em }
+  .wt-quick small { font-size: 1.1em; color: #ffedc8; text-shadow: 0 .07em .1em #130a02,0 0 .32em #170d04 }
+  .wt-quick:focus-visible { outline: none; border-color: #fff1a2; box-shadow: inset 0 0 .52em #ffaf41,0 0 .2em .05em #ffce6b,0 0 .85em #ff8b2c }
+  .wt-feature {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:.63em;
+    min-height:0;
+  }
+  .wt-feature .wt-quick { gap:.72em; padding:0 .44em 0 .85em }
+  .wt-feature .wt-quick svg { width:2.6em; height:2.6em }
+  .wt-feature .wt-quick small { font-size:.89em; line-height:1.08 }
+  .wt-night {
+    gap:.77em;
+    padding:0 .4em 0 1em;
+    background:linear-gradient(100deg,#102e2d 0%,#101e23eb 48%,#15292775),url(/warcamp/hollow-night.svg) 89% 55% / cover;
+    border:.12em solid #94ddbd;
+    border-radius:.77em;
+    color:#e2fff1;
+    box-shadow:inset 0 0 .7em #78efb52a,0 0 .6em #62e7ca2b;
+  }
+  .wt-night b { font: bold 1.32em/1.12 Georgia,serif; letter-spacing:-.02em }
+  .wt-night small,.wt-night svg {color:#9cecca}
+  .wt-night:is(:hover,:focus-visible) {border-color:#c5ffea;box-shadow:inset 0 0 1.3em #63d8bc66}
+  .wt-grid {
+    display: grid;
+    min-height: 0;
+    margin-top: .56em;
+    grid-template-rows: repeat(4,1fr);
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: .5em .63em;
+  }
+  .wt-card {
+    gap: 1.32em;
+    padding: 0 .28em 0 1.41em;
+    border: var(--edge) solid #555454;
+    border-radius: .68em;
+    color: #fffaf0;
+    background: linear-gradient(165deg,#ffffff08,transparent 55%),linear-gradient(#252a30,#161b21 70%,#171d23);
+    box-shadow: inset 0 .06em .08em #ffffff1f, 0 .24em .44em #0009;
+  }
+  .wt-card b { font-size: 1.29em; letter-spacing: -.016em }
+  .wt-card small { font-size: .98em }
+  .wt-card:is(:hover,:focus-visible) {
+    background: linear-gradient(#473827,#271f1a);
+    border-color: #ffc266;
+    box-shadow: 0 0 .57em #dd903352,inset 0 .1em .25em #f7b83933;
+  }
+
+  .wt-pager, .wt-pager div { display: flex; align-items: center; justify-content: center }
+  .wt-pager { gap: .8em; padding: .6em .2em 0 }
+  .wt-pager div { flex: 1; border-bottom: 1px solid #deb67740 }
+  .wt-pager button { justify-content: center }
+  .wt-arrow {
+    width: 3em;
+    height: 2.25em;
+    background: linear-gradient(#514332,#2c2116 72%,#3c2b17);
+    border: .12em solid #b17a3b;
+    border-radius: 1em;
+    box-shadow: inset 0 0 .35em #f5ce7933;
+    --wt-icon-top: #fff6db;
+    --wt-icon-mid: #fff3d5;
+    --wt-icon-bottom: #f5cb8d;
+  }
+  .wt-arrow svg { width: 1.23em; height: 1.23em }
+  .wt-tab {
+    height: 2.3em;
+    flex: 1;
+    color: #d0c6b5;
+    font-size: 1.04em;
+    white-space: nowrap;
+    border-radius: .28em .28em 0 0;
+  }
+  .wt-tab:is(:hover,:focus-visible) { color: var(--cream); background: #e8ae5020 }
+  .wt-tab[aria-current] {
+    color: #ffda86;
+    background: linear-gradient(transparent,#e7942e25);
+    box-shadow: 0 .1em #ffc966;
+  }
+  .wt-tab[aria-current]::after {
+    content: "";
+    position: absolute;
+    bottom: -.26em;
+    width: .48em;
+    height: .48em;
+    transform: rotate(45deg);
+    background: #ffdb85;
+    box-shadow: 0 0 .4em #ffa733;
+  }
+
+  .wt-extras {
+    grid-row: 4;
+    grid-column: 1 / 4;
+    margin: 0 .4em 0 1.72em;
+    display: grid;
+    grid-template-columns: minmax(0,1.27fr) minmax(0,1fr) minmax(0,.85fr) minmax(0,1fr);
+    gap: .65em;
+    button { min-width:0; gap:.35em }
+    .wt-campaign {
+      --view:24%;padding-left:25%;padding-right:.25em;font-size:.9em;
+      &::after {width:4.3em;left:-1em}
+      b {font-size:1.43em}
+      small {font-size:1em}
+    }
+    .wt-campaign svg,.wt-arena svg {display:none}
+    .wt-arena {font-size:.85em;padding-inline:.4em}
+    .wt-quay {
+      justify-content:center;color:#fff5de;border:.13em solid #f1c57d;border-radius:.7em;
+      background:linear-gradient(#4b2f3280,#1c1626f5),url(/fields/shattered.jpg) center / cover;
+      text-shadow:0 1px 4px #201121;
+      b {font:bold 1.48em/1.1 Georgia,serif}
+      small {color:#ffda94;font-size:1.03em;white-space:normal}
+    }
+    .wt-frost {
+      justify-content:center;
+      background:linear-gradient(#06152766,#071a2fce),url(/warcamp/frostfall.svg) 65% 48% / cover;
+      color:#edfbff; text-shadow:0 .1em .3em #071628;
+      border:.13em solid #9adce3; border-radius:.7em; box-shadow:var(--royal-rim);
+      b {font:bold 1.48em/1.06 Georgia,serif}
+      small {font-size:1.03em;color:#a6f5ff}
+      &:is(:hover,:focus-visible){border-color:#e9feff;box-shadow:inset 0 0 1.3em #67d8ff88}
+    }
+    @media(max-width:900px), (max-height:540px) {
+      .wt-campaign::after {display:none}
+      .wt-campaign {padding-left:.6em;justify-content:center}
+      button small {white-space:normal}
+    }
+  }
+  .wt-arena {
+    border: .13em solid #d7aa65;
+    border-radius: .7em;
+    background: linear-gradient(115deg,#264864,#152531 48%,#1c1a21);
+    box-shadow: var(--royal-rim);
+    justify-content: center;
+    gap: 1em;
+    b { font-size: 1.48em }
+    small { font-size: 1.12em }
+  }
+  .wt-campaign {
+    --view: 32%;
+    position: relative;
+    isolation: isolate;
+    border-radius: .72em;
+    background: var(--metal);
+    padding: 0 .8em 0 32%;
+    justify-content: space-between;
+    --edge: max(2px,.18em);
+    --wt-icon-top: #fff9de;
+    --wt-icon-mid: #ffefc6;
+    --wt-icon-bottom: #ffdb90;
+  }
+  .wt-campaign::before {
+    border-radius: .57em;
+    clip-path: none;
+    background:
+      linear-gradient(90deg,transparent calc(var(--view) - 13%),#161a1e var(--view),#1c1710 100%),
+      url(/warcamp/campaign.webp) left center / var(--view) 100% no-repeat,#1b1814;
+    box-shadow: inset 0 0 .28em #ffbb5561;
+  }
+  .wt-campaign::after {
+    content: "";
+    position: absolute;
+    left: -1.28em;
+    bottom: -11%;
+    width: 5.8em;
+    height: 136%;
+    background: url(/warcamp/pine.webp) center / contain no-repeat;
+    filter: drop-shadow(.15em .13em .18em #110b08af);
+  }
+  .wt-campaign b { font-size: 1.67em; font-weight: 600 }
+  .wt-campaign small { font-size: 1.17em }
+  .wt-campaign svg { width: 1.75em; height: 1.75em }
+  .wt-campaign:focus-visible { outline-offset: -.37em }
+
+  .wt-tools {
+    position: absolute;
+    right: max(1.2em,env(safe-area-inset-right));
+    top: max(1.15em,env(safe-area-inset-top));
+    display: flex;
+    gap: .5em;
+  }
+  .wt-tools button {
+    font-size: 1.01em;
+    padding: 0 .85em;
+    height: 2.5em;
+    gap: .65em;
+    background: linear-gradient(#26222bf5,#0e1118e6);
+    border: var(--edge) solid #be904f;
+    box-shadow: 0 .13em .36em #0e0c1190;
+    border-radius: .44em;
+  }
+  .wt-tools button:first-child { padding: 0 .6em }
+  .wt-tools svg { width: 1.28em; height: 1.28em }
+  @media (max-aspect-ratio: 19/10) {
+    .wt-tools button {padding-inline:.62em;gap:.48em}
+  }
+  @media (max-aspect-ratio: 17/10), (max-width: 975px) {
+    .wt-character button[data-camp=world-map] {gap:.4em;white-space:nowrap}
+    .wt-tools button[data-camp="modal:journal"] span {display:none}
+  }
+  @media (max-width: 430px) {
+    .wt-tools {left:4px;right:4px;justify-content:center}
+    .wt-tools button,.wt-tools button:first-child {padding-inline:.37em;font-size:1em}
+    .wt-tools button[data-camp="locker:inventory"] svg {display:none}
+  }
+  @media (max-width: 975px) {
+    .wt-tools { gap: .31em }
+    .wt-tools button { padding-inline: .5em; gap: .4em }
+    .wt-tools button[data-camp=mechs] svg { display: none }
+  }
+  @media (max-width: 689px) and (aspect-ratio > 11/10) {
+    .wt-tools { flex-wrap: wrap; max-width: calc(100vw - 42em); justify-content: end }
+  }
+  @media (max-width: 370px) {
+    .wt-tools button:first-child svg, .wt-tools button:last-child svg { display: none }
+  }
+
+  /* Layered bevel and a narrow rim around the two pointed ends. */
+  .wt-play {
+    font-size: min(1em,1vw);
+    --hex: polygon(0 50%,5.5% 4%,7% 0,93% 0,94.5% 4%,100% 50%,94.5% 96%,93% 100%,7% 100%,5.5% 96%);
+    --wt-icon-top: #fff9e5;
+    --wt-icon-mid: #ffe7a8;
+    --wt-icon-bottom: #e9ac47;
+    position: absolute;
+    right: max(.76em,env(safe-area-inset-right));
+    bottom: max(2.46em,env(safe-area-inset-bottom));
+    width: 27.45em;
+    height: 7.7em;
+    justify-content: center;
+    gap: 1.4em;
+    filter: drop-shadow(0 .22em .45em #1d0d04bb) drop-shadow(0 0 .28em #ff8d22b5);
+    text-shadow: 0 .05em .06em #492307,0 .03em .12em #492307;
+    isolation: isolate;
+    outline-offset: .13em;
+    border-radius: 1.5em;
+  }
+  .wt-play::before, .wt-play::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    clip-path: var(--hex);
+    background: linear-gradient(#ffffb4,#ffc659 9%,#ffb846 25%,#985921 51%,#ffc053 83%,#fff58f 96%,#ff972c);
+  }
+  .wt-play::after {
+    inset: .21em .29em;
+    background:
+      radial-gradient(ellipse at 50% -40%,#fff6958f,transparent 49%),
+      radial-gradient(ellipse at 50% 129%,#ffb72cc2,transparent 46%),
+      linear-gradient(#f3a446,#9a551d 21%,#663311 54%,#7b4217 77%,#e99634);
+    box-shadow: inset 0 .12em .3em #fff497, inset 0 -.16em .45em #ffd660;
+  }
+  .wt-play span { font: bold 3.83em/1 Georgia,serif; letter-spacing: -.03em }
+  .wt-play svg[data-icon=play] { width: 4em; height: 4em }
+  .wt-play svg[data-icon=right] { width: 2.16em; height: 2.16em; position: absolute; right: 3.06em }
+  .wt-play svg[data-icon=laurel] {
+    position: absolute;
+    left: 1.22em;
+    width: 3.9em;
+    height: 5.8em;
+    opacity: .52;
+    filter: none;
+    --wt-icon-top: #ffc365;
+    --wt-icon-mid: #f5a446;
+    --wt-icon-bottom: #ffbe62;
+  }
+  .wt-play svg:last-child { left: auto; right: 1.22em; transform: scaleX(-1) }
+  .wt-play:is(:hover,:focus-visible) { filter: brightness(1.12) drop-shadow(0 0 .52em #ffae2b) }
+
+  @media (max-aspect-ratio: 8/5) {
+    .wt-play { bottom: max(1.15em,env(safe-area-inset-bottom)) }
+  }
+
+  /* Compress the gaps first, leaving room to tap all four rows in landscape. */
+  @media (max-height: 585px), (max-width: 975px) {
+    .wt-layout {
+      grid-template-rows: 6.25em minmax(0,1fr) .7em 4.7em;
+    }
+    .wt-rowan { height: 6.55em; top: -.38em; left: .16em; width: 6.8em }
+    .wt-intro { padding: .05em 0 0 7.32em }
+    .wt-intro h2 { font-size: 2em }
+    .wt-intro p { font-size: 1.13em; line-height: 1.21; margin: .3em 0 0 .28em; width: 22em }
+    .wt-intro::after { inset: .3em 0 0 auto }
+    .wt-board { grid-template-rows: 4.5em 1fr 3.5em; padding: .62em .94em .12em .64em }
+    .wt-grid { margin-top: .45em; gap: .35em .48em }
+    .wt-card { padding-left: 1.08em; gap: 1.08em }
+    .wt-card svg { width: 2.43em; height: 2.43em }
+    .wt-card small { font-size: 1.07em }
+    button small { margin-top: .12em }
+    .wt-pager { padding: 0; gap: .45em }
+    .wt-arrow { width: 3.8em; height: 2.68em }
+    .wt-tab { height: 2.6em }
+    .wt-tools button { height: 3.3em; font-size: 1.13em }
+    .wt-campaign::after { width: 4.9em }
+    .wt-campaign b { font-size: 1.48em }
+    .wt-campaign small { font-size: 1.14em }
+  }
+  @media (max-width: 745px), (max-height: 360px) {
+    .wt-layout { grid-template-rows: 5.32em 1fr .48em 4.05em }
+    .wt-intro { padding-left: 5.9em }
+    .wt-intro h2 { font-size: 1.8em }
+    .wt-intro p { margin-top: .2em; font-size: 1.04em; line-height: 1.12 }
+    .wt-rowan { height: 5.55em; width: 5.6em }
+    .wt-board { grid-template-rows: 4em minmax(0,1fr) 3em; padding: .48em .68em .08em .48em }
+    .wt-grid { gap: .25em .35em }
+    .wt-card { gap: .7em; padding-left: .65em }
+    .wt-card b { font-size: 1.22em }
+    .wt-card small { font-size: 1em }
+    .wt-card svg { width: 2.2em; height: 2.2em }
+    .wt-quick { padding-left: .8em; gap: .75em }
+    .wt-quick b { font-size: 1.42em }
+    .wt-quick small { font-size: 1.05em }
+    .wt-arena { gap: .46em }
+    .wt-arena svg { width: 2em }
+  }
+
+  /* Narrow desktop windows can also be taller than they are wide. */
+  @media (max-aspect-ratio: 11/10), (max-width: 560px) {
+    flex-direction: column;
+    justify-content: safe end;
+    pointer-events: auto;
+    overflow-y: auto;
+    padding: 5em 0 0;
+    background: linear-gradient(0deg,#0b0e14f5 0,#0b0f19dc 40em,transparent 57em);
+    .wt-layout {
+      margin: 0;
+      flex: none;
+      width: min(100%,39em);
+      height: auto;
+      grid-template-columns: 1fr;
+      grid-template-rows: 7em 30em 5.5em;
+    }
+    .wt-intro { grid-column: 1; grid-row: 1; padding: .2em 0 0 7em }
+    .wt-rowan { left: .1em; height: 7.2em; width: 6.8em }
+    .wt-intro h2 { font-size: 1.94em }
+    .wt-intro p { font-size: 1.11em; line-height: 1.25; margin: .34em 0 0 0 }
+    .wt-intro::after { width: 9em; right: .65em }
+    .wt-board { grid-column: 1; grid-row: 2; grid-template-rows: 5.2em 1fr 4em; padding: .66em .85em .12em }
+    .wt-card { gap: .72em; padding-left: .6em }
+    .wt-card svg { width: 2.05em; height: 2.05em }
+    .wt-card b { font-size: 1.27em }
+    .wt-card small { font-size: 1.02em }
+    .wt-quick { padding-left: .85em; gap: .78em }
+    .wt-quick small { font-size: 1.05em }
+    .wt-pager { padding: .1em 0; gap: .4em }
+    .wt-tab { height: 2.7em }
+    @media (max-width: 360px) {
+      .wt-arrow { width: 3.15em }
+      .wt-tab { font-size: 1em }
+    }
+    .wt-extras { grid-column: 1; grid-row: 3; margin: .2em .7em }
+    .wt-arena { gap: .46em }
+    .wt-arena svg { width: 2em }
+    @media (max-width: 370px) {
+      .wt-arena svg, .wt-campaign svg { display: none }
+      .wt-extras button small { font-size: .94em }
+    }
+    .wt-campaign::after { display: none }
+    .wt-campaign b { font-size: 1.5em }
+    .wt-campaign small { font-size: 1.08em }
+    .wt-play { position: relative; font-size: .83em; right: auto; bottom: auto; margin-top: .5em; flex: none }
+    @media (max-height: 610px) {
+      .wt-layout { grid-template-rows: 6.6em 26.5em 5em }
+      .wt-board { grid-template-rows: 4.6em 1fr 3.25em }
+      .wt-rowan { height: 6.6em }
+      .wt-play { font-size: .76em }
+    }
+  }
+}
+
+/* Keep the rail and board together at the top when the table reaches its cap. */
+@media (min-width:976px) and (aspect-ratio > 11/10) {
+  body:not(.touch) #warcamp #wc-panel[data-page=command] {
+    @media (min-height:586px) {
+      .wt-layout {align-self:flex-start;margin-top:var(--table-top)}
+    }
+    .wt-tools button {font-size:max(12px,.92em);height:3em}
+    .wt-play {font-size:min(.72em,1vw)}
+    @media (max-width:1550px) {
+      .wt-tools {gap:.33em}
+      .wt-tools button {padding-inline:.48em;gap:.35em}
+    }
+    @media (max-width:1250px) {
+      .wt-tools button[data-camp="modal:journal"] span,
+      .wt-tools button:is([data-camp=homes],[data-camp=mechs]) svg {display:none}
+    }
+    @media (max-width:1100px) {
+      .wt-tools button:is(:first-child,:last-child,[data-camp=shop]) > svg {display:none}
+      .wt-tools button {padding-inline:.36em}
+    }
+  }
+}
+
+/* Keep the two action groups inside the space beside the board. */
+@media (min-width:561px) and (aspect-ratio > 11/10) {
+  @media (max-width:975px), (pointer:coarse) and (max-width:1450px) {
+    body #warcamp #wc-panel[data-page=command] {
+      --tools-left:calc(var(--panel-left) + var(--panel-width) + .65em);
+      --tools-top:max(.65em,env(safe-area-inset-top));
+      --tools-row:clamp(34px,3.5em,44px);
+      --tools-right:max(.65em,env(safe-area-inset-right));
+      .wt-tools,.wt-character {
+        left:var(--tools-left);right:var(--tools-right);max-width:440px;margin-left:auto;
+        display:grid;gap:4px;
+      }
+      .wt-tools {
+        top:var(--tools-top);grid-template-columns:repeat(4,minmax(0,1fr));
+        grid-auto-rows:var(--tools-row);
+      }
+      .wt-tools button:last-child {grid-column:span 2;width:auto;height:auto;font-size:12px}
+      .wt-tools button:is([data-camp="locker:inventory"],[data-camp=homes],[data-camp=mechs],[data-camp=shop]) > svg,
+      .wt-tools button[data-camp=shop] span {display:none}
+      .wt-character {
+        top:calc(var(--tools-top) + 2 * var(--tools-row) + 8px);
+        grid-template-columns:1fr 1.35fr 1fr;
+      }
+      :is(.wt-tools,.wt-character) button {
+        padding:2px;gap:3px;justify-content:center;height:auto;min-height:var(--tools-row);
+        font-size:clamp(11px,1em,14px);text-align:center;
+      }
+      @media (max-width:800px) {
+        .wt-character :is(svg,.portrait-frame) {display:none}
+      }
+      @media (max-width:655px) {
+        --tools-row:clamp(30px,9.5dvh,38px);
+        .wt-tools {grid-template-columns:repeat(2,minmax(0,1fr))}
+        .wt-character {top:calc(var(--tools-top) + 4 * var(--tools-row) + 16px);grid-template-columns:1fr}
+        .wt-character small {display:none}
+      }
+    }
+  }
+}
+
+/* Lists can borrow the free side of the camp. Preview stations reserve it for the model. */
+@media (orientation:landscape) and (min-width:560px) {
+  #warcamp #wc-shade #wc-panel:is([data-page=hearth],[data-page=projects],[data-page=archive],
+    [data-page=market],[data-page=board],[data-page=hall],[data-page=lodge],[data-page=training],
+    [data-page=quick],[data-page=rangebook],[data-page=social]) {
+    --list-width:min(100%,72em);
+    width:var(--list-width);
+    .wc-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr))}
+    .wc-challenges {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20em),1fr));gap:.6em}
+  }
+  #warcamp #wc-shade #wc-panel[data-page=projects] {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,21em),1fr));
+    column-gap:1em;
+    > :not(.wc-works) {grid-column:1/-1}
+  }
+}

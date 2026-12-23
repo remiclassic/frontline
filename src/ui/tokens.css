@@ -1,0 +1,67 @@
+/* Visual language of the Grand War Table. Team and accessibility colours
+   remain independent of the gold trim on the menus. */
+:root {
+  --royal-heading: Georgia, 'Times New Roman', serif;
+  --royal-text: #fff4dc;
+  --royal-gold: #ffce78;
+  --royal-rule: #85613c;
+  --royal-panel: radial-gradient(ellipse at 92% 0%, #38373955, transparent 54%), linear-gradient(138deg,#1a2028fa,#0d1118fc 57%,#141921fd);
+  --royal-tile: linear-gradient(170deg,#2a3037,#1b2128 54%,#14191f);
+  --royal-active: linear-gradient(140deg,#613e1e,#34251a 56%,#523116);
+  --royal-action: linear-gradient(#ac6425,#814216 49%,#66320d 55%,#99531a);
+  --royal-rim: inset 0 1px #fff5d252, inset 0 -2px #08050982, 0 2px 5px #03050866;
+  --royal-glow: inset 0 0 0 1px #ffe8a4, inset 0 0 13px #ffae44a8, 0 0 7px #ff931561, 0 3px 6px #0007;
+  /* surfaces: translucent over the 3D scene, solid where text must stay readable */
+  --bg: rgba(13, 18, 26, .88);
+  --bg2: rgba(28, 34, 42, .94);
+  --surface-solid: rgba(15, 20, 28, .98);
+  --field: #0c1017;
+  --scrim: rgba(6, 9, 14, .72);
+  --line: #efd49d30;
+  --line2: #edcc936b;
+
+  /* text */
+  --text: var(--royal-text);
+  --dim: #d0c5b2;
+  --ink: #14181a; /* text on an accent fill */
+
+  /* meaning: accent, friendly, hostile, own squad. The colour-blind palettes override these four. */
+  --amber: #ffca6b;
+  --friend: #5aa9e6;
+  --enemy: #f0604d;
+  --squad: #86e07f;
+
+  /* Use native screen fonts for copy. Display lettering is reserved for titles. */
+  --font: 'Segoe UI', system-ui, Arial, sans-serif;
+  --mono: Consolas, 'SF Mono', Menlo, monospace;
+  --fs-micro: 12px;
+  --fs-label: 13px;
+  --fs-body: 14px;
+  --fs-title: 15px;
+  --fs-head: 22px;
+  --fs-display: 64px;
+  --track-label: 0.07em;
+  --track-title: 0.045em;
+
+  /* space: 4-point scale */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 40px;
+
+  /* the HUD keeps to a 2.2:1 band so nothing sits at the far ends of an ultrawide screen */
+  --edge: 14px;
+  --safe: max(var(--edge), calc((100vw - 100vh * 2.2) / 2 + var(--edge)));
+
+  /* motion */
+  --fast: 0.12s;
+  --slow: 0.25s;
+
+  /* layers */
+  --z-hud: 1;
+  --z-overlay: 10;
+  --z-modal: 20;
+  --z-editor: 40;
+}

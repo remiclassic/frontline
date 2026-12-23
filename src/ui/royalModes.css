@@ -1,0 +1,103 @@
+/* The adventure menus have their own edge-to-edge headers and results.
+   Share the trim, light on selected tabs and primary actions. */
+#ui #modalBox:is([data-page=hunts],[data-page=frontier],[data-page=frontierLodge],
+    [data-page=workshop],[data-page=iron]) {padding:0}
+#ui #results :is(.wfBook,.huntBook) {
+  color:var(--royal-text);
+  border:1px solid var(--royal-rule);
+  border-radius:12px;
+  background:var(--royal-panel);
+  box-shadow:var(--royal-rim),0 22px 78px #03050bc9;
+  scrollbar-width:thin;
+  scrollbar-color:#a08351 #10141b;
+}
+
+#ui :is(.huntBook,.wfBook,.ironPage,.ws) {
+  --gold:var(--royal-gold);
+  --line:#c8af8042;
+  color:var(--royal-text);
+  letter-spacing:normal;
+}
+#ui :is(.huntBook,.wfBook,.ironPage,.ws) h2 {
+  color:var(--royal-text);
+  font-family:var(--royal-heading);
+  font-weight:700;
+  letter-spacing:-.02em;
+  text-shadow:0 2px 4px #090709;
+}
+#ui #modalBox :is(.ironRoute,.wsHero) h3 {
+  color:var(--royal-text);
+  margin:3px 0 0;
+  letter-spacing:-.015em;
+}
+#ui :is(.ws,.huntBook) nav, #ui .ironModes {
+  gap:4px;
+  border-block:1px solid var(--line);
+  background:linear-gradient(90deg,transparent,#080b1180 15% 85%,transparent);
+}
+#ui :is(.ws,.huntBook) nav button,#ui .ironModes button {
+  color:#e6ddcc;
+  border-radius:6px 6px 0 0;
+  text-shadow:0 1px 2px #090709;
+  border-bottom:2px solid transparent;
+}
+#ui :is(.ws,.huntBook) nav button:is(:focus-visible,:hover),
+#ui .ironModes button:is(:focus-visible,:hover) {
+  color:var(--royal-text);
+  background-color:#ce96471a;
+}
+#ui :is(.ws,.huntBook) nav button[aria-pressed=true], #ui .ironModes button[aria-pressed=true] {
+  background:linear-gradient(transparent,#623b1999 78%,#b875238c);
+  box-shadow:inset 0 -8px 15px -11px #ffca59;
+  border-bottom-color:var(--royal-gold);
+  color:#ffe3a3;
+}
+
+#ui :is(.huntBook,.ws,.wfBook,.ironRoute) header button[aria-label] {
+  background:var(--royal-tile);
+  color:var(--royal-gold);
+  border:1px solid var(--royal-rule);
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  padding:0;
+  width:38px;
+  height:38px;
+  min-height:0;
+  flex-shrink:0;
+  line-height:1;
+}
+#ui :is(.huntBook,.ws,.wfBook,.ironRoute) header button[aria-label]:is(:focus-visible,:hover) {
+  border-color:var(--royal-gold);
+  color:var(--royal-text);
+  background:var(--royal-active);
+}
+
+/* Keep the original button sizing and disabled treatments on short screens. */
+#ui :is(.huntBook,.wfBook,.ws,.ironPage) button:is(.huntLead,.wfGo,.wsGold,.ironPlay):enabled,
+#settlementVisit [data-visit=talk]:enabled {
+  background:var(--royal-action);
+  color:var(--royal-text);
+  border:1px solid #ffdc86;
+  border-radius:8px;
+  text-shadow:0 1px 3px #421b08;
+  box-shadow:var(--royal-glow);
+}
+#ui :is(.huntBook,.wfBook,.ws,.ironPage) button:is(.huntLead,.wfGo,.wsGold,.ironPlay):enabled:is(:hover,:focus-visible),
+#settlementVisit [data-visit=talk]:enabled:is(:hover,:focus-visible) {filter:brightness(1.17)}
+
+#ui :is(.wfThreat,.ironSize,.wsFilters,.fieldTabs,.chronicle,.rotationBook) button[aria-pressed=true],
+#ui .ws :is(.wsEntry[aria-pressed=true],.marked),
+#ui #modalBox[data-page=battle] :is(.mapcard,.lcard).on,
+#ui #modalBox[data-page=realm] :is(.realmSlots,.realmSections) .btn.primary {
+  color:#ffe6aa;
+  background:var(--royal-active);
+  border-color:var(--royal-gold);
+  box-shadow:inset 0 1px 3px #ffdc7f3d,inset 0 -2px 6px #eda3414d,0 0 7px #ef8a243d;
+  text-shadow:0 1px 3px #170c04;
+}
+
+@media(max-height:520px),(max-width:650px) {
+  #ui :is(.huntBook,.ws,.wfBook,.ironRoute) header button[aria-label] {width:34px;height:34px}
+  #ui #modalBox .wsHero h3 {font-size:20px}
+}
