@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ink &amp; Iron · Field samples</title>
+  <link rel="stylesheet" href="/tactical.css" />
+  <link rel="stylesheet" href="/ink-iron.css" />
+  <style>
+    body {
+      margin: 0;
+      background: #0a1829;
+      color: #ffedc7;
+      font: 16px system-ui;
+    }
+    main {
+      max-width: 1100px;
+      margin: auto;
+      padding: 4vw;
+    }
+    header,
+    section,
+    nav {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    header {
+      justify-content: space-between;
+    }
+    h1 {
+      font-size: clamp(44px, 8vw, 88px);
+      margin: 0;
+    }
+    section {
+      padding: 22px;
+    }
+    h2 {
+      flex: 0 0 100%;
+      margin: 0;
+    }
+    button,
+    input,
+    select,
+    a {
+      font:
+        700 18px Field,
+        sans-serif;
+      color: inherit;
+      padding: 10px 22px;
+      border: 1px solid;
+      background: #10243d;
+    }
+    button:disabled {
+      opacity: 0.45;
+    }
+    button:enabled {
+      cursor: pointer;
+    }
+    figure {
+      margin: 0;
+      text-align: center;
+    }
+    img {
+      width: 78px;
+      display: block;
+    }
+    svg {
+      width: 36px;
+      height: 36px;
+    }
+    #hud {
+      background: url(/atlas/warcamp.webp) center/cover;
+      min-height: 160px;
+    }
+    #hud[data-light="night"] {
+      background-image:
+        linear-gradient(#07162ac9, #07162ac9), url(/atlas/warcamp.webp);
+    }
+    #hud div,
+    article {
+      padding: 14px;
+    }
+    dialog {
+      background: #10243d;
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #03121ec9;
+    }
+    meter,
+    progress {
+      accent-color: #50f5db;
+    }
+    label {
+      display: grid;
+      gap: 5px;
+    }
+  </style>
+  <body>
+    <main id="ui">
+      <header>
+        <h1>Ink &amp; Iron</h1>
+        <a href="./play.html?classic">Open game</a>
+      </header>
+      <nav>
+        <a href="#menu">Command</a><a href="#kit">Equipment</a
+        ><a href="#hud">Field</a>
+      </nav>
+      <section id="menu" class="panel box">
+        <h2>Command</h2>
+        <button class="mbtn primary">Quick play</button
+        ><button class="mtile">Field journal</button
+        ><button class="mtile" disabled>Locked</button>
+        <label>Call sign<input placeholder="Captain" /></label
+        ><label
+          >Display<select>
+            <option>Windowed</option>
+            <option>Fullscreen</option>
+          </select></label
+        >
+      </section>
+      <section class="panel box" id="company"><h2>The company</h2></section>
+      <section class="panel box" id="kit"><h2>Equipment slots</h2></section>
+      <section class="panel box">
+        <h2>Orders</h2>
+        <article>
+          <h3>The Ninth Bell</h3>
+          <button class="btn primary" id="open">Read orders</button>
+        </article>
+        <div id="toast" role="status"><b>Field journal updated</b></div>
+        <label>Loading<progress></progress></label
+        ><span role="alert">Connection lost</span>
+      </section>
+      <section id="hud" data-light="day">
+        <div id="vitals">
+          100 &nbsp; Engineer<br /><meter value="1"></meter>
+        </div>
+        <div id="abilityBar"></div>
+        <div id="prompt">Plan forward camp</div>
+        <button id="lighting">Day / night</button>
+      </section>
+      <dialog>
+        <h2>First orders</h2>
+        <p>Take your squad to a flag and stay inside the circle.</p>
+        <form method="dialog"><button class="btn primary">Close</button></form>
+      </dialog>
+    </main>
+    <script type="module" src="/src/dev/InkLab.ts"></script>
+  </body>
+</html>

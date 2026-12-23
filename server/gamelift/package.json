@@ -1,0 +1,1 @@
+{"name":"frontline-fleet-allocator","private":true,"type":"module","dependencies":{"@aws-sdk/client-dynamodb":"^3.1192.0","@aws-sdk/client-gamelift":"3.1192.0","@aws-sdk/client-ssm":"^3.1192.0"}}

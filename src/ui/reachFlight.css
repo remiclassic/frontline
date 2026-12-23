@@ -1,0 +1,131 @@
+/* Twin brass gauges border the chase camera. Keep the centre of the lower
+   half free for the airframe and its moving cable. */
+#reachSky .pilotDial, #reachSky .skyWrap {display:none}
+#reachSky:is([data-flight=launch],[data-flight=flying],[data-flight=return]) {
+  .pilotDial {display:flex}
+  .skySeat {background:linear-gradient(#071726b3,transparent 20%,transparent 80%,#08101ba6)}
+}
+#reachSky :is(.keyLaunch,.keyLand) {color:#a9f5ef}
+#reachSky :is(.keyLaunch,.keyLand) kbd {color:#bcfff7;border-color:#78d2cc}
+#reachSky:not([data-flight=parked]) :is(.keyLaunch,.keyExit),
+#reachSky:not([data-flight=flying]) :is(.keyFly,.keyRise,.keyDive,.keyBoost),
+#reachSky[data-flight=parked] .keyLand,
+#reachSky:is([data-flight=return],[data-flight=launch]) :is(.skySight,.skyKeys),
+#reachSky.reeling .keyLaunch {display:none}
+#reachSky[data-flight=flying] .skyKeys {gap:clamp(10px,1.3vw,22px);flex-wrap:wrap;row-gap:4px}
+#reachSky[data-flight=flying] .skyConsole {padding-inline:clamp(18px,3vw,58px)}
+#reachSky[data-flight=flying] .skyKeys kbd {max-width:20vw;text-overflow:ellipsis;overflow:hidden;vertical-align:middle}
+#reachSky.wrapping .skyOrder>svg {display:none}
+#reachSky.wrapping .skyWrap {display:block;position:relative;width:64px;flex:none;text-align:center}
+#reachSky.wrapping .skyWrap svg {display:block;width:100%}
+.skyWrap b {
+  position:absolute;left:0;bottom:0;width:100%;font-size:15px;
+  line-height:1.2;color:#fff4ff;font-weight:700
+}
+#reachSky .skyStation[data-state=rival] {color:#ddbcff}
+#reachSky .skyStation[data-state=rival] span {color:inherit}
+.pilotDial {
+  position:absolute;bottom:max(3.4dvh,var(--b,0px));width:clamp(104px,16.5dvh,162px);aspect-ratio:1;
+  flex-direction:column;align-items:center;justify-content:center;line-height:1.04;
+  font-size:clamp(10px,1.48dvh,14px);font-weight:700;
+  color:#f2f7f2;text-shadow:0 1px 3px #03080f;
+  background:radial-gradient(circle,#102332ef 51%,#06121aea 52% 64%,transparent 66%)
+}
+.pilotSpeed {left:3vw;--needle:#8de9ed}
+.pilotHeight {right:3vw;--needle:#ffd585}
+.pilotDial svg {
+  position:absolute;inset:0;display:block;color:var(--needle);
+  filter:drop-shadow(0 1px 2px #100b06ab)
+}
+.pilotDial small,.pilotDial b {text-transform:uppercase;letter-spacing:.115em;font-size:.91em}
+.pilotDial small {color:var(--needle)}
+.pilotDial strong {font-size:2.5em;margin:3px 0 0}
+.pilotDial b {
+  position:absolute;bottom:12%;font-size:.83em;
+  padding:2px 4px;letter-spacing:.1em;color:#fff2ca
+}
+.pilotDial b:empty {display:none}
+#reachSky.boost .pilotSpeed {--needle:#abfff9}
+#reachSky.boost .pilotSpeed b {border-radius:2px;background:#74ffec;color:#062f39;text-shadow:none}
+#reachSky.boost .pilotSpeed svg {filter:drop-shadow(0 0 6px #25ede79c)}
+@media (max-width:960px),(max-height:540px) {
+  #reachSky.wrapping .skyWrap {width:45px}
+  .skyWrap b {font-size:11px}
+  #reachSky[data-flight=flying] .skyConsole {padding-inline:14px;max-width:73vw}
+  #reachSky[data-flight=flying] .skyKeys span {font-size:10px}
+}
+
+/* The stick pilots the aircraft. Cable sits beside Fire so a left thumb
+   can maintain the circle throughout a launch or a second latch. */
+body.touch:has(#hud.show.skyMounted) #touch.m-foot {
+  .skyLaunch {
+    left:var(--l);bottom:calc(var(--b) + 2 * var(--pad) + var(--gap));
+    width:calc(1.85 * var(--pad));height:var(--pad);border-radius:13px;
+    color:#fff3c5;border:1.5px solid #ffcf79;background:linear-gradient(#705323e8,#191e26f0)
+  }
+  .skyLaunch svg {height:48%}
+  :is(.skyLaunch,.skyLand,.skyRise,.skyDive,.skyBoost,.skyCable) {
+    font-size:clamp(10px,2.7dvh,12px);text-transform:uppercase;text-shadow:0 1px 2px #090707
+  }
+  :is(.skyLaunch,.skyRise,.skyDive,.skyBoost,.skyCable,.skyLand).on {
+    color:#131821;background:#ffda8f;text-shadow:none
+  }
+}
+body.touch:has(#hud.show.skyMounted #reachSky.reeling) #touch.m-foot .skyLaunch {display:none!important}
+body.touch:has(#hud.show.skyMounted) #touch.m-foot:is([data-sky=flying],[data-sky=launch],[data-sky=return]) {
+  > :not(.t-pause,.t-fire,.t-stick,.skyLand,.skyBoost,.skyCable,.skyRise,.skyDive) {display:none!important}
+  > :is(.t-fire,.skyBoost,.skyLand,.skyCable,.skyRise,.skyDive) {display:flex!important;visibility:visible!important}
+  .skyLand {
+    left:var(--l);top:var(--t);width:60px;height:44px;
+    border-radius:12px;border-color:#ffcf83;color:#ffdc96;background:#0b1a27df
+  }
+  :is(.skyRise,.skyDive,.skyBoost) {
+    border-radius:12px;border-color:#f9ce91ba;background:linear-gradient(#294050df,#0c1620ee)
+  }
+  :is(.skyRise,.skyDive) {left:var(--utility-l)}
+  .skyRise {bottom:calc(var(--b) + var(--step))}
+  .skyDive {bottom:var(--b)}
+  .skyBoost {right:var(--aim-r);bottom:calc(var(--b) + 1.54 * var(--pad) + var(--gap));width:calc(1.32 * var(--pad))}
+  .skyCable {
+    right:var(--aim-r);bottom:calc(var(--b) + .1 * var(--pad));
+    width:calc(1.39 * var(--pad));height:calc(1.39 * var(--pad));
+    background:linear-gradient(145deg,#205767ee,#0d2735e6);border:2px solid #80fff1;
+    color:#c7fffa;box-shadow:inset 0 0 0 3px #091b2466,0 2px 7px #080c15a6
+  }
+  &:not([data-sky=flying]) > :not(.t-pause,.skyLand),
+  &[data-sky=return] > .skyLand {display:none!important}
+}
+.touch #reachSky:is([data-flight=flying],[data-flight=launch],[data-flight=return]) {
+  .skyConsole {max-width:41vw;padding:5px 14px 7px}
+  .skyAction {font-size:clamp(12px,3dvh,15px)}
+  .skyOrder {max-width:55vw;padding-inline:20px}
+  .pilotDial {
+    top:var(--t);bottom:auto;width:71px;height:44px;aspect-ratio:auto;
+    display:grid;grid-template-columns:1fr auto;gap:1px 3px;
+    align-content:center;align-items:baseline;text-align:center;
+    background:linear-gradient(#0e2131c2,#0b1b25dd);
+    border-top:1px solid #cdab70ad;border-bottom:2px solid var(--needle);
+    font-size:10px;padding:3px 7px;border-radius:5px
+  }
+  .pilotDial svg {display:none}
+  .pilotSpeed {left:calc(var(--l) + 66px)}
+  .pilotHeight {right:calc(var(--r) + 50px)}
+  .pilotDial strong {font-size:19px;justify-self:end;margin-top:0}
+  .pilotDial small {grid-column:1/-1}
+  .pilotDial span {justify-self:start}
+  .pilotDial b {position:static;grid-area:1/1/2/3;font-size:9px}
+  .pilotDial:has(b:not(:empty)) small {display:none}
+  .pilotDial:has(b:not(:empty)) b {color:var(--needle);padding:0}
+  &.boost .pilotSpeed:has(b:not(:empty)) b {color:#062f39}
+}
+@media(max-width:680px) {
+  .touch #reachSky:is([data-flight=flying],[data-flight=launch],[data-flight=return]) {
+    .skyOrder {max-width:46vw;padding-inline:5px;gap:4px;text-align:center}
+    .skyOrder>svg {display:none}
+    .skyOrder strong {font-size:13px}
+    .skyOrder span {font-size:10px;letter-spacing:0}
+    .skyConsole {max-width:36vw;left:52.7%;padding:4px 6px 5px}
+    .skyAction {font-size:11px}
+    .skyWrap {width:42px}
+  }
+}

@@ -1,0 +1,40 @@
+import * as T from 'three/webgpu';
+import type { CampRig } from '../warcamp/CampActor';
+import { GeoAcc, UNIT, release, sharedMat } from '../world/Geo';
+
+/** Iona's mother wears a felt cloche with a white camellia, and a cable
+ * knit wrap. Keep the face rig and morph targets for speech. */
+export function dressMum(rig:CampRig):()=>void {
+  const {head,spine}=rig.joints,hat=new GeoAcc(),shawl=new GeoAcc();
+  const original=head.geometry,styled=head.geometry=original.clone();
+  const colors=styled.getAttribute('color');
+  const wine=0x862b43,carmine=0xb63f53,oat=0xe0b87e,cream=0xffecc1;
+  for(let i=0;i<colors.count;i++){
+    const r=colors.getX(i),g=colors.getY(i),b=colors.getZ(i);
+    if(g>r&&g>1.21*b)colors.setXYZ(i,g*.98,g*.09,g*.16);
+    else if(g>.1&&r>g&&b<g)colors.setXYZ(i,.65*r+.24,.75*g+.22,.75*b+.22);
+  }
+  hat.prim(UNIT.dome,0,.281,.013,.417,.367,.397,wine);
+  hat.prim(UNIT.cyl16,0,.3,0,.417,.065,.397,carmine);
+  hat.prim(UNIT.ico1,.012,.27,.004,.548,.046,.514,wine,0,0,-.049);
+  hat.prim(UNIT.cyl16,0,.276,0,.421,.013,.402,oat);
+  for(let n=0;n<6;n++){
+    const a=n*Math.PI/3;
+    hat.prim(UNIT.ico1,-.15+Math.cos(a)*.036,.327+.036*Math.sin(a),-.144,.048,.057,.047,cream);
+  }
+  hat.prim(UNIT.ico1,-.15,.327,-.169,.044,.043,.038,0xf5b041);
+  shawl.prim(UNIT.ico1,0,.459,.012,.65,.21,.56,oat);
+  shawl.prim(UNIT.ico1,0,.505,0,.526,.162,.455,cream);
+  for(let j=0;j<3;j++)for(const side of [-1,1]){
+    shawl.prim(UNIT.ico1,.118*side,.323+j*.038,-.163,.34,.093,.166,j%2?oat:cream,0,-.39*side,.47*side);
+  }
+  shawl.prim(UNIT.cyl16,0,.302,-.286,.106,.022,.106,0xecaf44,Math.PI/2);
+  shawl.prim(UNIT.ico1,0,.302,-.307,.079,.081,.044,wine);
+  shawl.prim(UNIT.ico1,.015,.319,-.326,.022,.022,.016,cream);
+  const h=new T.Mesh(hat.build(),sharedMat),s=new T.Mesh(shawl.build(),sharedMat);
+  head.add(h);spine.add(s);
+  return ()=>{
+    head.geometry=original;styled.dispose();
+    for(const m of [h,s]){m.removeFromParent();release(m);m.geometry.dispose()}
+  };
+}

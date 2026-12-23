@@ -1,0 +1,561 @@
+[
+ [
+  "valley",
+  "Green Valley",
+  "Temperate farmland",
+  [
+   "Conquest",
+   "Convoy",
+   "Advance and Secure",
+   "Sandbox",
+   "Skyfall"
+  ]
+ ],
+ [
+  "dust",
+  "Dust Basin",
+  "Desert",
+  [
+   "Territory Control",
+   "Conquest",
+   "Random Advance and Secure",
+   "Skyfall"
+  ]
+ ],
+ [
+  "frost",
+  "Frostline",
+  "Snowy mountains",
+  [
+   "Frontlines",
+   "Convoy",
+   "Advance and Secure",
+   "Skyfall"
+  ]
+ ],
+ [
+  "iron",
+  "Iron District",
+  "Urban industrial",
+  [
+   "Team Deathmatch",
+   "Frontlines",
+   "King of the Hill",
+   "Skyfall"
+  ]
+ ],
+ [
+  "coast",
+  "Broken Coast",
+  "Tropical coast",
+  [
+   "Invasion",
+   "Conquest",
+   "Sandbox",
+   "Skyfall"
+  ]
+ ],
+ [
+  "alpine",
+  "Alpine Divide",
+  "High mountains",
+  [
+   "Random Advance and Secure",
+   "Territory Control",
+   "Hidden Supplies"
+  ]
+ ],
+ [
+  "reactor",
+  "Reactor Zone",
+  "Abandoned industrial",
+  [
+   "Advance and Secure",
+   "Conquest",
+   "Convoy"
+  ]
+ ],
+ [
+  "medcoast",
+  "Mediterranean Coast",
+  "Warm coast",
+  [
+   "Invasion",
+   "Crownfall",
+   "King of the Hill",
+   "Skyfall"
+  ]
+ ],
+ [
+  "jungle",
+  "Emerald Jungle",
+  "Rainforest",
+  [
+   "Hidden Supplies",
+   "Survival",
+   "Random Advance and Secure",
+   "Skyfall"
+  ]
+ ],
+ [
+  "capital",
+  "Capital District",
+  "Capital city",
+  [
+   "Frontlines",
+   "King of the Hill",
+   "Team Deathmatch",
+   "Skyfall"
+  ]
+ ],
+ [
+  "oakheart",
+  "Oakheart Keep",
+  "Temperate farmland",
+  [
+   "Castle Siege",
+   "Crownfall",
+   "Invasion",
+   "Skyfall"
+  ]
+ ],
+ [
+  "frostwatch",
+  "Frostwatch Citadel",
+  "Snowy mountains",
+  [
+   "Castle Siege",
+   "Survival",
+   "Crownfall",
+   "Skyfall"
+  ]
+ ],
+ [
+  "sunstone",
+  "Sunstone Fortress",
+  "Desert",
+  [
+   "Castle Siege",
+   "Invasion",
+   "Crownfall",
+   "Skyfall"
+  ]
+ ],
+ [
+  "ironwood",
+  "Ironwood Valley",
+  "Forest and farmland",
+  [
+   "Conquest",
+   "Random Advance and Secure",
+   "Territory Control",
+   "Sandbox"
+  ]
+ ],
+ [
+  "shattered",
+  "Shattered Coast",
+  "Tidal inlets",
+  [
+   "Invasion",
+   "Advance and Secure",
+   "Conquest"
+  ]
+ ],
+ [
+  "twinfang",
+  "Twinfang Canyon",
+  "Red sandstone gorge",
+  [
+   "Frontlines",
+   "Advance and Secure",
+   "Territory Control",
+   "Skyfall"
+  ]
+ ],
+ [
+  "frostbite",
+  "Frostbite Pass",
+  "Snowbound railway",
+  [
+   "Convoy",
+   "Random Advance and Secure"
+  ]
+ ],
+ [
+  "kingsfall",
+  "Kingsfall Citadel",
+  "Orchard fortress",
+  [
+   "Castle Siege",
+   "Invasion",
+   "Crownfall",
+   "Skyfall"
+  ]
+ ],
+ [
+  "ashwick",
+  "Ashwick City",
+  "Canal district",
+  [
+   "Team Deathmatch",
+   "King of the Hill",
+   "Frontlines",
+   "Skyfall"
+  ]
+ ],
+ [
+  "blackhammer",
+  "Blackhammer Works",
+  "Foundry yards",
+  [
+   "Skirmish",
+   "Team Deathmatch",
+   "Survival",
+   "Skyfall"
+  ]
+ ],
+ [
+  "hollowlands",
+  "The Hollowlands",
+  "Old-growth basin",
+  [
+   "Hidden Supplies",
+   "Survival",
+   "King of the Hill"
+  ]
+ ],
+ [
+  "dreadmarsh",
+  "Dreadmarsh",
+  "Tidal wetland",
+  [
+   "Advance and Secure",
+   "Frontlines",
+   "Conquest",
+   "Skyfall"
+  ]
+ ],
+ [
+  "emberfall",
+  "Emberfall",
+  "Volcanic caldera",
+  [
+   "King of the Hill",
+   "Survival",
+   "Conquest",
+   "Skyfall"
+  ]
+ ],
+ [
+  "ravenspike",
+  "Ravenspike Trenches",
+  "Churned woodland",
+  [
+   "Frontlines",
+   "Conquest",
+   "King of the Hill",
+   "Team Deathmatch",
+   "Invasion",
+   "Skyfall"
+  ]
+ ],
+ [
+  "briarwood",
+  "Briarwood Cut",
+  "Woodland railway",
+  [
+   "King of the Hill",
+   "Team Deathmatch",
+   "Frontlines",
+   "Skyfall"
+  ]
+ ],
+ [
+  "greywatch",
+  "Greywatch Heights",
+  "Mountain fortresses",
+  [
+   "Invasion",
+   "Advance and Secure",
+   "Conquest",
+   "Skyfall"
+  ]
+ ],
+ [
+  "mourning",
+  "Mourning Bells",
+  "Brick canal district",
+  [
+   "Conquest",
+   "Frontlines",
+   "Skirmish",
+   "Skyfall"
+  ]
+ ],
+ [
+  "titans-reach",
+  "Titan’s Reach",
+  "Alpine foundries",
+  [
+   "Colossus Breakthrough",
+   "Clash of Colossi"
+  ]
+ ],
+ [
+  "oathstone",
+  "Oathstone Hall",
+  "Snowy mountains",
+  [
+   "Castle Siege",
+   "Conquest",
+   "Sandbox"
+  ]
+ ],
+ [
+  "vermilion",
+  "Vermilion Steps",
+  "Jadewind Isles",
+  [
+   "Castle Siege",
+   "Conquest",
+   "King of the Hill",
+   "Team Deathmatch",
+   "Sandbox"
+  ]
+ ],
+ [
+  "silt",
+  "Silt Gardens",
+  "Southern Expanse",
+  [
+   "Conquest",
+   "King of the Hill",
+   "Team Deathmatch",
+   "Sandbox"
+  ]
+ ],
+ [
+  "meridian",
+  "Noon Meridian",
+  "Desert",
+  [
+   "King of the Hill",
+   "Conquest",
+   "Sandbox"
+  ]
+ ],
+ [
+  "longnight",
+  "Long Night Station",
+  "Snowy mountains",
+  [
+   "Survival",
+   "Team Deathmatch",
+   "Sandbox"
+  ]
+ ],
+ [
+  "reedlight",
+  "Reedlight Ferry",
+  "Black Marsh",
+  [
+   "Survival",
+   "Conquest",
+   "Sandbox"
+  ]
+ ],
+ [
+  "cinder",
+  "Cinder Crossing",
+  "Ashkin Wastes",
+  [
+   "Convoy",
+   "Conquest",
+   "Team Deathmatch",
+   "Sandbox"
+  ]
+ ],
+ [
+  "hollow",
+  "Hollow Cathedral",
+  "Black Marsh",
+  [
+   "Survival",
+   "Conquest",
+   "Sandbox"
+  ]
+ ],
+ [
+  "glacier",
+  "White Rib Glacier",
+  "Frostreach",
+  [
+   "Survival",
+   "Sandbox"
+  ]
+ ],
+ [
+  "cairns",
+  "Antler Cairns",
+  "Great Tundra",
+  [
+   "Survival",
+   "Sandbox"
+  ]
+ ],
+ [
+  "understep",
+  "Understep",
+  "Great Tundra",
+  [
+   "Conquest",
+   "King of the Hill",
+   "Team Deathmatch",
+   "Sandbox"
+  ]
+ ],
+ [
+  "exchange",
+  "Nine Lift Exchange",
+  "Durn Mountains",
+  [
+   "Conquest",
+   "Team Deathmatch",
+   "Sandbox"
+  ]
+ ],
+ [
+  "ebbgate",
+  "Ebbgate",
+  "Sunken Vale",
+  [
+   "Castle Siege",
+   "Conquest",
+   "Sandbox"
+  ]
+ ],
+ [
+  "ledger",
+  "Ledger Steps",
+  "Sunken Vale",
+  [
+   "Survival",
+   "Sandbox"
+  ]
+ ],
+ [
+  "loft",
+  "Smugglers' Loft",
+  "Shattered Isles",
+  [
+   "Team Deathmatch",
+   "Sandbox"
+  ]
+ ],
+ [
+  "windlass",
+  "Windlass Cay",
+  "Shattered Isles",
+  [
+   "Skyfall",
+   "King of the Hill",
+   "Team Deathmatch",
+   "Sandbox"
+  ]
+ ],
+ [
+  "chainhaven",
+  "Chainhaven",
+  "Shattered Isles",
+  [
+   "Conquest",
+   "Sandbox"
+  ]
+ ],
+ [
+  "lanternfleet",
+  "Lantern Fleet",
+  "Wreckers Coast",
+  [
+   "Conquest",
+   "Invasion",
+   "Sandbox"
+  ]
+ ],
+ [
+  "farlantern",
+  "Far Lantern",
+  "Abyssal Sea",
+  [
+   "Survival"
+  ]
+ ],
+ [
+  "whirlpool",
+  "Great Whirlpool",
+  "Abyssal Sea",
+  [
+   "Survival"
+  ]
+ ],
+ [
+  "sounding",
+  "Sounding Line",
+  "Abyssal Sea",
+  [
+   "Survival"
+  ]
+ ],
+ [
+  "sunspire",
+  "Sunspire",
+  "Riviera port",
+  [
+   "Skyfall"
+  ]
+ ],
+ [
+  "bellgarden",
+  "Bellgarden",
+  "Mountain temple",
+  [
+   "Skyfall"
+  ]
+ ],
+ [
+  "rimeworks",
+  "Rimeworks",
+  "Glacial dockyard",
+  [
+   "Skyfall"
+  ]
+ ],
+ [
+  "brassworks",
+  "The Brassworks",
+  "Autumn forge",
+  [
+   "Mech Clash",
+   "Relay Control"
+  ]
+ ],
+ [
+  "starfrost",
+  "Starfrost Pass",
+  "Alpine observatory",
+  [
+   "Mech Clash",
+   "Relay Control"
+  ]
+ ],
+ [
+  "amber",
+  "Amber Crucible",
+  "Ashkin caldera",
+  [
+   "Mech Clash",
+   "Relay Control"
+  ]
+ ]
+]

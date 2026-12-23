@@ -1,0 +1,11 @@
+node_modules
+/tmp/cloud-build/
+dist
+.claude/settings.local.json
+*.log
+
+# Private test invitations and encrypted release staging
+/tmp/private-invite-*
+/tmp/mobile-alpha-qr.png
+/tmp/gated-*/
+/tmp/alpha-qr-lib/

@@ -1,0 +1,138 @@
+import { loft, quad, type V3 } from '../render/creatures/Sculpt';
+import { UNIT } from '../world/Geo';
+import { hewn, turned } from './Heroic';
+import { Architecture, finish } from './IronwildArchitecture';
+import { architectureKit, ironwildPalette } from './IronwildKit';
+
+export const medicalPalette={green:0x245638,ivory:0xeee0c3,canvas:0xd9be96,oak:0x744226,shadow:0x482821};
+const {green,ivory,oak,shadow}=medicalPalette;
+const {gold,brass,iron}=ironwildPalette;
+const sides=[-1,1],{sin,cos,PI}=Math;
+
+// All dimensions are local metres. Furniture can be built into any artisan district.
+export function medicalKit(a:Architecture){
+  const kit=architectureKit(()=>a),{b}=kit;
+  function block(x:number,y:number,z:number,w:number,h:number,d:number,c:number,r=0){
+    const axis=w>=h&&w>=d?0:h>=d?1:2;
+    const metal=c===gold||c===brass||c===iron;
+    b(x,y,z,w,h,d,c,r,hewn(axis,Math.round(x*21+y*37+z*13),metal,Math.min(w,h,d)<.119||Math.max(w,h,d)<.425),
+      0,metal?finish.brass:c===ivory?finish.cloth:finish.timber);
+  }
+  function cross(x:number,y:number,z:number,w:number,c=ivory){
+    b(x,y,z,w*.34,w,.028,c,0,UNIT.box,0,finish.plain);
+    b(x,y,z+.002,w,w*.34,.028,c,0,UNIT.box,0,finish.plain);
+  }
+  function bolt(x:number,y:number,z:number,d=.064){
+    b(x,y,z,d,d,d*.72,gold,0,UNIT.ico,0,finish.brass);
+  }
+  // A two-sided woven panel. Separate rows allow hems to follow the cut precisely.
+  function cloth(n:number,m:number,point:(u:number,v:number)=>V3,c:number,both=true){
+    const start=a.vertexCount;
+    let row=Array.from({length:n+1},(_,i)=>point(i/n,0));
+    for(let j=1;j<=m;j++){
+      const next=row.map((_,i)=>point(i/n,j/m));
+      for(let i=0;i<n;i++){
+        quad(a,row[i],next[i],next[i+1],row[i+1],c);
+        if(both)quad(a,row[i+1],next[i+1],next[i],row[i],c);
+      }
+      row=next;
+    }
+    a.paint(start,8,(x,y,z)=>[.46*sin(x*1.7+z),.46*cos(y*1.6+z)]);
+  }
+  function linen(x:number,y:number,z:number,w:number,h:number,d:number,c=ivory){
+    const first=a.vertexCount;
+    const power=(t:number)=>Math.sign(t)*Math.pow(Math.abs(t),.39);
+    loft(a,[[0,.82],[.21,.99],[.55,1],[.88,.93],[1,.7]].map(([v,k])=>
+      Array.from({length:16},(_,i):V3=>{
+        const t=PI*i/8;
+        return [x+w*.5*k*power(sin(t)),y+h*(v+.038*sin(3*t+x)),z+d*.5*k*power(cos(t))];
+      })),c,{capStart:true,capEnd:[x,y+h*.966,z]});
+    a.paint(first,8,(u,_,v)=>[(u-x)/w,(v-z)/d]);
+  }
+  function cot(x:number,z:number){
+    for(const s of sides){
+      block(x+s*.392,.41,z,.116,.189,2.34,oak);
+      block(x,.42,z+s*1.12,.88,.212,.124,oak);
+      for(const t of sides){
+        const u=x+s*.378,v=z+t*1.1;
+        block(u,.3,v,.137,.56,.14,shadow);
+        block(u,.508,v,.158,.099,.158,brass);
+        bolt(u,.408,v+t*.081);
+      }
+    }
+    block(x,.62,z-1.12,.84,.32,.104,oak);
+    linen(x,.46,z,.86,.208,2.26);
+    linen(x,.658,z-.839,.724,.19,.486);
+    const blanket=(u:number,v:number):V3=>{
+      const t=2*u-1;
+      return [x+.46*t,.754-.214*Math.pow(t,16)-.012*v+.015*sin(18*u+v*6)+.012*cos(19*v+u*3),z-.55+v*1.63+.029*sin(6*u)];
+    };
+    cloth(20,12,blanket,green);
+    cloth(20,2,(u,v)=>{const [p,q,r]=blanket(u,1);return [p,q-.102*v,r+.021*sin(PI*v)]},green);
+    cloth(20,2,(u,v)=>{const [p,q,r]=blanket(u,v*.09);return [p,q+.022,r]},0x597653);
+    cloth(20,1,(u,v)=>{const [p,q,r]=blanket(u,.068+v*.015);return [p,q+.026,r]},0xd3aa5a);
+  }
+  function chest(x:number,y:number,z:number,w:number,h:number,d:number){
+    block(x,y+h*.48,z,w,h*.91,d,green);
+    block(x,y+h*.91,z,w*1.055,h*.18,d*1.055,oak);
+    block(x,y+h*.994,z,w*.94,.029,d*.894,green);
+    cross(x,y+h*.463,z+d*.5,.52*h);
+    block(x,y+h*.115,z,w*1.04,.117*h,d*1.04,oak);
+    for(const s of sides){
+      const u=x+s*w*.405;
+      block(u,y+h*.5,z,w*.083,h,d*1.08,brass);
+      block(u,y+h*.84,z-d*.55,w*.134,h*.235,.044,iron);
+      for(const k of [.15,.86]){
+        block(u,y+h*k,z+d*.546,w*.162,.19*h,.035,brass);
+        bolt(u,y+h*k,z+d*.577,w*.055);
+      }
+      block(x+s*w*.55,y+h*.59,z,.05,.05,d*.42,iron);
+      for(const t of sides)block(x+s*w*.516,y+h*.59,z+t*d*.19,w*.102,.045,.05,brass);
+    }
+  }
+  function bottle(x:number,y:number,z:number,k:number,c:number){
+    const shape=(rows:number[][],color:number)=>turned(a,'y',x,y,z,rows.map(([v,r])=>[v*k,r*k]),8,color);
+    shape([[0,.06],[.024,.077],[.163,.073],[.198,.04],[.245,.035]],c);
+    shape([[.057,.078],[.133,.077]],0xdab575);
+    shape([[.237,.047],[.259,.047],[.261,.036],[.284,.035]],brass);
+    b(x-.029*k,y+.161*k,z+.069*k,.014*k,.047*k,.008*k,ivory);
+  }
+  function bandages(x:number,y:number,z:number){
+    for(const [dx,h] of [[-.078,.075],[.078,.075],[0,.205]]){
+      turned(a,'z',x+dx,y+h,z,[[-.155,.066],[-.14,.076],[.141,.076],[.155,.067]],10,ivory);
+      turned(a,'z',x+dx,y+h,z,[[.154,.043],[.161,.035]],9,0xab855d);
+      turned(a,'z',x+dx,y+h,z,[[.161,.023],[.164,.021]],8,ivory);
+      turned(a,'z',x+dx,y+h,z,[[-.035,.078],[.005,.078]],10,green);
+    }
+  }
+  function cabinet(){
+    for(const s of sides){
+      block(s*1.052,.452,-2.88,.146,.8,.72,shadow);
+      for(const t of sides)block(-1.79+s*.293,1.04,-1.85+t*1.16,.088,2.04,.108,oak);
+    }
+    block(0,.85,-2.88,2.32,.14,.86,oak);
+    block(0,.172,-2.88,2.19,.107,.77,oak);
+    block(0,.45,-3.18,2.1,.76,.11,shadow);
+    chest(-.481,.23,-2.85,.79,.48,.56);
+    for(let j=0;j<3;j++){
+      block(-1.79,.739+j*.51,-1.85,.712,.092,2.5,oak);
+      linen(.52,.23+.128*j,-2.82,.75,.135,.49);
+    }
+  }
+  function supplies(){
+    for(let i=0;i<4;i++)bottle(-.926+.19*i,.92,-2.88,1.23-i*.067,i%2?green:0x85432a);
+    for(let j=0;j<3;j++){
+      for(let i=0;i<4;i++)bottle(-1.61,.786+.51*j,-2.78+i*.254,.87+.2*((i+j)%3),[green,0x844221,0x387671][(i+j)%3]);
+      linen(-1.78,.786+.51*j,-1.33,.51,.154,.43);
+      bandages(-1.77,.786+.51*j,-.914);
+    }
+    bandages(.846,.92,-2.85);
+    block(.104,.942,-2.774,.498,.038,.533,shadow);
+    b(.104,.966,-2.774,.431,.01,.49,ivory);
+    b(.104,.979,-2.973,.171,.023,.077,brass);
+    for(let i=0;i<6;i++)b(.08,.974,-2.88+i*.046,.29-.033*(i%3),.005,.01,iron);
+    turned(a,'y',.496,.92,-2.94,[[0,.1],[.041,.115],[.121,.167],[.138,.17],[.14,.15],[.069,.106]],12,ivory);
+    turned(a,'y',.496,1.015,-2.94,[[0,.124],[.003,.126]],12,0x659894);
+  }
+  return {...kit,block,cross,bolt,cloth,linen,cot,chest,bottle,bandages,cabinet,supplies};
+}

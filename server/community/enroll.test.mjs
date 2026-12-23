@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync,readFileSync,rmSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {digest} from '../live/communityDirectory.mjs';
+test('operator enrollment preserves trust root and other hosts without changing the active directory',t=>{
+ const root=mkdtempSync(join(tmpdir(),'camp-reg-'));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const run=(dir,id,source=[])=>spawnSync(process.execPath,[fileURLToPath(new URL('./enroll.mjs',import.meta.url)),join(root,dir),id,'wss://'+id+'.example.org/community','https://camp.example.org/community-directory','https://example.org',...source]);
+ const read=(dir,name='central.json')=>JSON.parse(readFileSync(join(root,dir,name)));
+ assert.equal(run('one','alpha').status,0);
+ const original=read('one'),from=[join(root,'one','central.json')];
+ assert.equal(run('two','bravo',from).status,0);
+ assert.deepEqual(original,read('one'));
+ const next=read('two'),host=read('two','host.json');
+ assert.equal(next.privateKey,original.privateKey);
+ assert.deepEqual(next.hosts[0],original.hosts[0]);
+ assert.equal(next.hosts[1].operatorHash,digest(readFileSync(join(root,'two','operator.key'),'utf8')));
+ assert.equal(host.publicKey,read('one','host.json').publicKey);
+ assert.ok(!JSON.stringify(host).includes('PRIVATE KEY'));
+ assert.notEqual(run('three','alpha',from).status,0);
+ assert.ok(!existsSync(join(root,'three')));
+});

@@ -1,0 +1,54 @@
+import * as T from 'three/webgpu';
+import { hash2 } from '../core/math';
+
+export const heroic = {
+  massMultiplier:1.57, bevelWidth:.192, crossSectionVariation:.083,
+  taperAmount:.105, cornerChipSize:.154, structuralDepth:1.44, bow:.043
+} as const;
+
+type Point=[number,number,number];
+const cache=new Map<string,T.BufferGeometry>();
+// Axis permutations preserve winding. Split hard faces for GeoAcc, which
+// indexes the finished district after baking colors, normals and UV seams.
+export function hewn(axis:number,seed:number,forged=false){
+  const id=seed&7,key=axis+':'+id+':'+forged;
+  const old=cache.get(key);
+  if(old)return old;
+  const rand=(i:number)=>hash2(id,i,761);
+  const data:number[]=[],p=heroic;
+  const stations=forged?[-.5,-.31,.31,.5]:[-.5,-.403,-.11+rand(1)*.24,.385,.5];
+  const rings=stations.map((u,j)=>{
+    const end=Math.abs(u)===.5;
+    const radius=.5-(forged?(end?.066:0):(end?p.taperAmount*.47:rand(j)*.027));
+    const bow=forged?0:p.bow*(1-4*u*u)*(id%2?1:-1);
+    const loop:Point[]=[];
+    for(let i=0;i<4;i++){
+      const sign=i<2?1:-1,side=(i===1||i===2)?1:-1;
+      const a=radius-(forged?0:rand(8*i+j)*p.crossSectionVariation*.52);
+      const b=radius-(forged?0:rand(40+8*i+j)*p.crossSectionVariation*.5);
+      const chip=!forged&&j===1&&i===id%4?p.cornerChipSize:0;
+      const bevel=forged?.128:p.bevelWidth*(.68+.4*rand(i+22))+chip;
+      const point=(v:number,w:number):Point=>{
+        const y=bow+sign*v,z=side*w;
+        return axis===0?[u,y,z]:axis===1?[z,u,y]:[y,z,u];
+      };
+      const pair=[point(a,b-bevel),point(a-bevel*.89,b)];
+      loop.push(...(i%2?pair:pair.reverse()));
+    }
+    return loop;
+  });
+  for(let j=1;j<rings.length;j++){
+    const a=rings[j-1],b=rings[j];
+    for(let i=0;i<8;i++){
+      const n=(i+1)%8;
+      data.push(...a[i],...a[n],...b[i],...b[i],...a[n],...b[n]);
+    }
+  }
+  const start=rings[0],end=rings[rings.length-1];
+  for(let i=1;i<7;i++)data.push(...start[0],...start[i+1],...start[i],...end[0],...end[i],...end[i+1]);
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(data,3));
+  g.computeVertexNormals();
+  cache.set(key,g);
+  return g;
+}

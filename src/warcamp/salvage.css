@@ -1,0 +1,43 @@
+#warcamp #wc-panel .salvage-report{
+  background:linear-gradient(110deg,#18282e 0%,#121b21f5 65%,#162128ce),repeating-linear-gradient(-50deg,#76562f 0 7px,#273337 7px 14px);
+  border:1px solid #76654a;border-left:4px solid #db9c44;
+  padding:1em 1.15em;margin:.8em 0;
+}
+#warcamp .salvage-report small,#warcamp .salvage-readout small{
+  font:700 .8em/1.25 Consolas,monospace;letter-spacing:.1em;color:#ffcd7b;text-transform:uppercase;margin:0;
+}
+#warcamp #wc-panel .salvage-report h3{color:#fff2d7;margin:.24em 0;font-size:1.7em}
+#warcamp #wc-panel .salvage-report p{margin:0;line-height:1.42;color:#e2e7e7}
+#warcamp .salvage-item{display:grid;grid-template-columns:2.9em 1fr auto;align-items:center;gap:.8em;padding:.7em .65em;border-bottom:1px solid #4b5559;color:#aab8be}
+#warcamp .salvage-item.recovered{background:#1d2a31;color:#ffdb98}
+#warcamp .salvage-item svg{width:100%;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linejoin:round}
+#warcamp .salvage-item small{color:#d1dadd;line-height:1.35}
+#warcamp .salvage-item>span{font:bold 1.4em Consolas,monospace;color:#87959a}
+#warcamp #wc-activity[data-mode=magnet]:not([hidden]){
+  top:auto;bottom:max(4%,var(--safe-y,0px));display:flex;align-items:center;gap:.4em;
+  width:min(43em,94%);max-width:94%;padding:.85em;
+  background:linear-gradient(120deg,#192931f7,#10171cfa);border:1px solid #75818a;border-top:3px solid #e5a64d;
+  border-radius:.25em;text-align:left;z-index:4;
+}
+#warcamp #wc-activity[data-mode=magnet] button{margin:0;justify-content:center;min-height:44px;flex:none}
+#warcamp #wc-activity[data-mode=magnet] [data-camp=winch]{min-width:7em}
+#warcamp .salvage-readout{min-width:0;flex:1}
+#warcamp .salvage-intel{font-size:.89em;line-height:1.3;color:#c4d3da}
+#warcamp .salvage-readout strong{display:block;margin:.24em 0;line-height:1.2;color:#fff6e4}
+#warcamp .salvage-gauge{
+  height:1em;position:relative;margin:.5em .2em .2em;
+  background:repeating-linear-gradient(90deg,#788085 0 1px,#060f13 1px 5%);
+  outline:1px solid #62747b;
+}
+#warcamp .salvage-gauge i,#warcamp .salvage-gauge b{position:absolute;inset-block:0}
+#warcamp .salvage-gauge i{left:var(--band);width:var(--span);background:#b97823;border-inline:2px solid #ffcb68}
+#warcamp .in-band .salvage-gauge i{background:#3aac96;border-color:#bdffe8}
+#warcamp .salvage-gauge b{left:var(--mark);width:4px;transform:translateX(-50%);inset-block:-4px;background:white;box-shadow:0 0 3px black}
+#wc-hud.busy:has([data-mode=magnet]:not([hidden]))>:is(.wc-touch,.mc-tools,.mc-deploy,#wc-stick){display:none!important}
+@media(max-width:620px){
+  #warcamp #wc-panel .wc-find-tabs button{font-size:.85em;padding:.5em .24em;overflow-wrap:anywhere}
+  #warcamp #wc-activity[data-mode=magnet]:not([hidden]){flex-wrap:wrap;justify-content:center;gap:.35em;padding:.65em}
+  #warcamp .salvage-readout{flex:0 0 100%;margin-bottom:.25em}
+  #warcamp #wc-activity[data-mode=magnet] button{flex:1;padding:.5em}
+  #warcamp .salvage-item{grid-template-columns:2em 1fr auto;gap:.5em;padding:.6em .25em}
+}

@@ -1,0 +1,107 @@
+import {GeoAcc,UNIT} from '../world/Geo';
+import {loft,ring,type V3} from '../render/creatures/Sculpt';
+import {turned,hewn} from './Heroic';
+import {architectureKit,ironwildPalette} from './IronwildKit';
+
+const {oak,heart,brass,gold,iron,dark,lit}=ironwildPalette;
+const sides=[-1,1],copper=0xc5642d,verdigris=0x326c60,pi=Math.PI;
+
+export function tavernKit(a:GeoAcc,kit:ReturnType<typeof architectureKit>){
+  const {b,rod,disc}=kit;
+  function hoop(x:number,y:number,z:number,r:number,c:number,aspect=1){
+    const rings=Array.from({length:12},(_,i)=>{
+      const q=i*pi/6;
+      return ring('x',[0,0,0],r*.17,r*.17,5).map(([,u,v]):V3=>
+        [x+(r+u)*Math.cos(q),y+(r+u)*aspect*Math.sin(q),z+v]);
+    });
+    loft(a,[...rings,rings[0]],c);
+  }
+  function leaf(s:number){
+    const rings=[.01,.12,.26,.31,.44,.56,.62,.78,.89,1].map((t,i)=>{
+      const r=[.016,.15,.12,.23,.24,.161,.232,.19,.145,.008][i];
+      return ring('x',[0,0,0],.068,r,8).map(([,u,v]):V3=>
+        [s*(.32+t*.979-u*.49),-.58+.57*t+u,.042+v+.15*t*(1-t)]);
+    });
+    loft(a,s>0?rings:rings.reverse(),0x879020,{capEnd:true,capStart:true});
+    rod(s*.348,-.562,s*1.195,-.063,.147,.041,0x655019);
+    for(const t of [.56,.85])rod(s*t,-.76+t*.58,s*(t+.1),-.42+t*.49,.139,.023,0x77661c);
+  }
+  function acorn(){
+    turned(a,'y',0,0,0,[[-.693,.016],[-.521,.224],[-.297,.389],[.035,.482],[.24,.463]],12,copper);
+    turned(a,'y',0,0,0,[[.128,.507],[.179,.547],[.232,.528],[.258,.51]],12,verdigris);
+    turned(a,'y',0,0,0,[[.129,.527],[.174,.561],[.208,.551],[.224,.54]],12,brass);
+    turned(a,'y',0,0,0,[[.219,.529],[.365,.48],[.536,.321],[.609,.112]],12,0x893b25);
+    for(let j=0;j<10;j++){
+      const q=j*pi/5;
+      const scale=(h:number,r:number,w:number):V3[]=>ring('y',[0,0,0],w,.052,4).map(([x,,z])=>
+        [x*Math.cos(q)+(r+z)*Math.sin(q),h,(r+z)*Math.cos(q)-x*Math.sin(q)]);
+      loft(a,[scale(.248,.532,.009),scale(.411,.456,.148),scale(.545,.298,.057)],j%2?copper:0xe48b40,{capEnd:true,capStart:true});
+    }
+    loft(a,[[0,.54,.115],[.097,.714,.065],[.073,.862,.078],[-.026,.907,.071]].map(([x,y,r])=>ring('y',[x,y,0],r,r,7)),copper,{capEnd:true});
+  }
+  function mug(x:number,y:number,z:number,wood=false){
+    const body=wood?[[0,.086],[.043,.106],[.134,.118],[.221,.094]]
+      :[[0,.121],[.032,.128],[.174,.093],[.221,.104]];
+    turned(a,'y',x,y,z,body,9,wood?oak:copper);
+    for(const h of [.039,.199])b(x,y+h,z,wood?.222:h<.1?.263:.21,.028,wood?.222:h<.1?.263:.21,wood?iron:gold,0,UNIT.cyl);
+    hoop(x+.119,y+.117,z,wood?.062:.076,wood?heart:brass,wood?1.27:1.05);
+    b(x,y+.219,z,.182,.021,.182,0xffde96,0,UNIT.cyl);
+  }
+  function bottle(x:number,y:number,z:number,c:number,jug=false){
+    const r=jug?.145:.079;
+    turned(a,'y',x,y,z,[[0,r*.78],[.046,r],[.228,r],[.31,.041],[.401,.043],[.41,.059],[.444,.058]],8,c);
+    b(x,y+.455,z,.078,.046,.078,oak,0,UNIT.cyl);
+    b(x,y+.132,z,2.026*r,.071,2.026*r,jug?brass:0xe4be75,0,UNIT.cyl);
+    if(jug)hoop(x+.131,y+.215,z,.073,c,1.57);
+  }
+  function dish(x:number,y:number,z:number,c:number){
+    if(c===brass){
+      // A raised lip and two ears distinguish the serving tray from the wooden plates.
+      turned(a,'y',x,y,z,[[0,.302,.174],[.028,.351,.207],[.068,.367,.22],[.073,.345,.203],[.038,.311,.181]],12,c);
+      for(const t of sides)hoop(x+t*.342,y+.091,z,.059,c,.76);
+      for(const s of sides)b(x+.112*s,y+.112,z,.198,.135,.157,s>0?0xa74325:0xe29b43,.21*s,UNIT.ico);
+      return;
+    }
+    turned(a,'y',x,y,z,[[0,.202],[.034,.261],[.074,.291],[.085,.267],[.053,.233]],12,c);
+    for(const s of sides)b(x+.089*s,y+.105,z,.163,.119,.279,s>0?0xd68232:0xb32f34,.29*s,UNIT.ico);
+  }
+  function basket(x:number,y:number,z:number,logs=false){
+    turned(a,'y',x,y,z,[[0,.235],[.084,.26],[.29,.303]],10,oak);
+    for(const h of [.08,.263])b(x,y+h,z,.521+h*.42,.041,.521+h*.42,heart,0,UNIT.cyl);
+    for(let j=0;j<6;j++){
+      const q=j*pi/3;
+      b(x+.151*Math.sin(q),y+(logs?.43:.307),z+.149*Math.cos(q),.16,logs?.589:.157,.159,
+        logs?0x854827:j%2?0xa52437:0xdd9330,.31*Math.sin(q),logs?UNIT.cyl6:UNIT.ico,.25*Math.cos(q));
+    }
+    if(!logs)hoop(x,y+.288,z,.264,heart);
+  }
+  function pot(x:number,y:number,z:number){
+    turned(a,'y',x,y,z,[[0,.137],[.073,.209],[.179,.224],[.268,.17],[.295,.211]],10,iron);
+    for(const s of sides)hoop(x+s*.219,y+.203,z,.059,brass);
+    b(x,y+.303,z,.379,.024,.379,copper,0,UNIT.cyl);
+  }
+  function candle(x:number,y:number,z:number){
+    turned(a,'y',x,y,z,[[0,.112],[.036,.124],[.074,.044],[.155,.041],[.18,.083]],8,brass);
+    b(x,y+.24,z,.091,.149,.091,0xffdf99,0,UNIT.cyl);
+    b(x,y+.374,z,.068,.144,.077,lit,.09,UNIT.ico);
+  }
+  function spoon(x:number,y:number,z:number){
+    rod(x,y,x+.281,y,z,.031,oak);
+    b(x+.321,y,z,.123,.045,.082,oak,0,UNIT.ico);
+  }
+  function table(){
+    for(const s of sides){
+      for(const t of sides){
+        b(.984*s,.391,.367*t,.164,.716,.163,heart,-s*.076,hewn(1,4));
+        b(.963*s,.224,.983*t,.183,.392,.31,heart,0,hewn(1,1));
+        b(.963*s,.074,.983*t,.221,.089,.336,iron);
+      }
+      b(0,.475,.983*s,2.563,.134,.439,oak,0,hewn(0,2));
+      b(0,.617,.43*s,2.53,.199,.139,heart);
+      for(const t of sides)disc(t*1.032,.637,s*.517,.086,.043,brass);
+    }
+    for(let j=-1;j<=1;j++)b(0,.79,j*.37,2.764,.115,.365,oak,0,hewn(0,j+4));
+    b(0,.281,0,2.019,.131,.145,heart);
+  }
+  return {acorn,leaf,hoop,mug,bottle,dish,pot,basket,candle,spoon,table};
+}

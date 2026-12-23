@@ -1,0 +1,21 @@
+#warcamp #wc-panel[data-page=armory] {
+  .wc-fitting .wc-armory-tabs {
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.32em;
+    button {min-width:0;padding:.52em .15em;font-size:.9em}
+    .ap-extra {display:none}
+  }
+  .lac-picker {
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.38em;
+    select {min-width:0;font:inherit;font-weight:600;text-align:center;color:#ffebb9;
+      border:1px solid #c8a261a1;border-radius:.4em;background:#1b2530;padding:.42em}
+    button {min-height:1.87em;padding:.12em .7em;font-size:1.24em}
+  }
+  &:has(.lac-studio) {
+    .wc-fitnote:empty {display:none}
+    .wc-model-title b {font-size:clamp(1.35em,2.3vw,2.4em);text-wrap:balance}
+    .wc-model-title .wc-kicker {margin-top:0}
+  }
+}
+@media(max-width:800px) {
+  #warcamp #wc-panel[data-page=armory] .wc-fitting .wc-armory-tabs button {font-size:.81em;padding:.6em .1em}
+}

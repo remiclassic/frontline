@@ -1,0 +1,147 @@
+#gull-quay {
+  --gold:#ffda89; --paper:#fff6e1; --night:#101d2c; --line:#e0b77f61;
+  position:fixed;inset:0;z-index:85;isolation:isolate;pointer-events:auto;outline:none;
+  color:var(--paper);font:500 clamp(14px,1.18vw,19px)/1.45 "Segoe UI",sans-serif;
+  text-shadow:0 2px 5px #081321;touch-action:manipulation;
+  user-select:none;box-sizing:border-box;
+}
+#gull-quay * {box-sizing:border-box}
+#gull-quay [hidden]{display:none!important}
+#gull-quay [data-quest],#gull-quay [data-helm] {
+  appearance:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  font:600 .96em/1.26 "Segoe UI",sans-serif;letter-spacing:0;
+  min-height:44px;padding:.78em 1.15em;color:var(--paper);text-shadow:none;text-align:center;
+  background:linear-gradient(130deg,#253549ef,#142533ee);border:1px solid #a5bacb68;
+  border-radius:7px;box-shadow:0 3px 9px #03102560;
+}
+#gull-quay [data-quest].qq-main,#gull-quay [data-quest][aria-pressed=true]{
+  background:linear-gradient(#ffe4a8,#eeb762);color:#211606;border-color:#fff0c2;
+  box-shadow:inset 0 -2px #b77e31,0 2px 14px #f29f3d21;
+}
+#gull-quay [data-quest].qq-link {
+  background:none;color:var(--gold);padding:6px .18em;min-height:38px;
+  box-shadow:none;border:0;border-radius:0;border-bottom:1px solid #e5b66c63;
+}
+#gull-quay [data-quest]:is(:hover,:focus-visible){filter:brightness(1.14);border-color:var(--gold)}
+#gull-quay button:focus-visible{outline:2px solid #ffdb83;outline-offset:3px}
+#gull-quay .qq-panel{
+  height:100%;display:flex;align-items:safe center;overflow:auto;
+  padding:clamp(24px,5vh,68px) clamp(24px,6vw,112px);
+  background:linear-gradient(90deg,#061325fa,#0a182de8 31%,#0e21326b 54%,transparent 79%),
+    linear-gradient(0deg,#03112080,transparent 35%);
+}
+#gull-quay .qq-panel article {width:min(30em,50vw);flex:none}
+#gull-quay :is(.qq-panel,.qq-active) small {
+  display:block;color:var(--gold);font:600 .78em/1.35 "Bahnschrift","Segoe UI",sans-serif;
+  text-transform:uppercase;letter-spacing:.15em
+}
+#gull-quay h1 {
+  color:var(--paper);font:normal clamp(39px,5.1vw,88px)/1.04 Georgia,serif;
+  margin:.23em 0 .35em;letter-spacing:-.045em;text-wrap:balance
+}
+#gull-quay .qq-sub {font-size:1.08em;color:#f6efe0;max-width:33em;line-height:1.56;text-wrap:pretty}
+#gull-quay .qq-prize,#gull-quay .qq-role{
+  margin:1.25em 0;display:flex;align-items:center;gap:.88em;
+  border-block:1px solid var(--line);padding:.92em 0;
+  background:linear-gradient(90deg,#0a192748,transparent);
+}
+#gull-quay .qq-prize svg{width:3.3em;height:3.3em;flex:none}
+#gull-quay .qq-prize b {display:block;font:normal 1.39em/1.25 Georgia,serif;margin-top:.2em}
+#gull-quay .qq-role {display:block;color:#e4eded}
+#gull-quay .qq-role small {margin-bottom:.37em}
+#gull-quay .qq-actions,#gull-quay .qq-memories {display:flex;align-items:center;gap:.84em;flex-wrap:wrap;margin-top:1em}
+#gull-quay .qq-memories {margin-top:.55em}
+#gull-quay .qq-options {display:grid;gap:.8em;margin:1.4em 0}
+#gull-quay [data-quest].qq-option{
+  align-items:start;flex-direction:column;gap:.51em;padding:1em 1.25em;text-align:left;
+  border-color:var(--line);box-shadow:inset 3px 0 #dea35d
+}
+#gull-quay [data-quest].qq-option strong{font:normal 1.6em Georgia,serif;color:var(--paper)}
+#gull-quay .qq-option span{color:#e2e6ec;font-weight:400;line-height:1.45}
+#gull-quay .qq-paper {
+  padding:1.12em 1.6em;text-align:center;line-height:1.65;
+  background:linear-gradient(110deg,#ffe8b9,#e9c68b);color:#453221;text-shadow:none;
+  border:5px solid #edd2a2;outline:1px solid #a98454;outline-offset:-9px;
+  transform:rotate(-1.3deg);margin:1.7em 0;box-shadow:0 12px 29px #0209127a;
+}
+#gull-quay .qq-paper b {color:#812f25;text-transform:uppercase;letter-spacing:.13em;font-size:.9em}
+#gull-quay .qq-paper em {display:block;font:italic 1.95em/1.5 Georgia,serif}
+#gull-quay .qq-paper strong {display:block;margin-top:.6em;font:italic 1.12em/1.4 Georgia,serif}
+#gull-quay .qq-warning {position:absolute;top:4px;left:50%;transform:translateX(-50%);background:#571e1b;color:#ffe9af;
+  font-size:14px;border:1px solid #e88b60;padding:5px 10px;border-radius:6px;width:max-content;max-width:95%;z-index:10}
+#gull-quay .qq-active {
+  position:absolute;inset:0;touch-action:none;
+  background:linear-gradient(180deg,#0515324a,transparent 22%,transparent 82%,#05142859)
+}
+#gull-quay .qq-top {
+  position:absolute;top:max(2.7vh,env(safe-area-inset-top));left:max(2.7vw,env(safe-area-inset-left));
+  right:max(2.7vw,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:start;gap:1em;
+}
+#gull-quay .qq-top section{
+  width:min(24em,47%);background:linear-gradient(110deg,#0a1c30f5,#142638dc);padding:.7em 1em;
+  border-radius:9px;border:1px solid #ffdaa553;box-shadow:0 5px 19px #0003;
+}
+#gull-quay h2 {font:normal 1.38em/1.25 Georgia,serif;margin:.18em 0;color:var(--paper)}
+#gull-quay .qq-task {font-size:.96em;color:#e1e6eb;font-variant-numeric:tabular-nums}
+#gull-quay .qq-track {margin-top:.5em;height:4px;border-radius:3px;background:#ffffff24}
+#gull-quay .qq-track i {display:block;height:100%;transform-origin:left center;background:var(--gold)}
+#gull-quay .qq-controls {display:flex;gap:.42em;flex-wrap:wrap;justify-content:end}
+#gull-quay .qq-controls button{font-size:.87em;padding:.5em .95em}
+#gull-quay .qq-compass {position:absolute;bottom:15%;left:50%;transform:translateX(-50%);display:flex;align-items:center;
+  gap:10px;padding:.32em .96em;border-radius:2em;color:#ffdc88;background:#101d2bdc;border:1px solid #dca15a87;font-variant-numeric:tabular-nums}
+#gull-quay .qq-compass i {font:normal bold 1.75em/1.1 "Segoe UI",sans-serif}
+#gull-quay .qq-pin {position:absolute;transform:translate(-50%,-50%);color:#ffdf82;
+  text-shadow:0 1px 4px #362300,0 0 .28em #ff9c2099;font-size:1.7em;pointer-events:none}
+#gull-quay .qq-hint {
+  position:absolute;bottom:4%;left:50%;transform:translateX(-50%);
+  padding:.65em 1.4em;border-radius:6px;text-align:center;background:#0d1e30df;
+  max-width:92vw;width:max-content;font-weight:600
+}
+#gull-quay .qq-hint:empty{display:none}
+#gull-quay .qq-active output {position:absolute;left:50%;top:33%;transform:translate(-50%,-50%);
+  font:bold min(16vw,16vh)/1 Georgia,serif;text-shadow:0 3px 20px #0d1c2c}
+#gull-quay .qq-pads {display:none;position:absolute;bottom:max(3vh,env(safe-area-inset-bottom));left:3%;right:3%;gap:.6em}
+#gull-quay [data-helm]{width:clamp(48px,9vw,87px);aspect-ratio:1;touch-action:none;font-size:1.4em;padding:0;border-radius:50%}
+#gull-quay [data-helm=brake]{margin-left:auto}
+#gull-quay [data-helm].pressed{color:#211500;background:#ffdc86}
+#gull-quay.qq-touch .qq-pads {display:flex}
+#gull-quay.qq-touch .qq-hint{bottom:calc(4vh + clamp(48px,9vw,87px));font-size:.89em;padding:.36em .74em}
+#gull-quay.qq-touch .qq-compass {bottom:5vh}
+@media(max-aspect-ratio:11/10){
+  #gull-quay .qq-panel{align-items:safe end;padding:32vh 6vw 4vh;
+    background:linear-gradient(0deg,#061325 5%,#07182aed 48%,transparent 76%)}
+  #gull-quay .qq-panel article{width:100%;background:#0b192bdf;padding:1.2em;border:1px solid var(--line);border-radius:10px}
+  #gull-quay h1{font-size:2.35em}
+  #gull-quay .qq-prize,#gull-quay .qq-role,#gull-quay .qq-actions{margin:.72em 0}
+  #gull-quay .qq-actions{gap:.6em}
+  #gull-quay .qq-top{gap:5px}
+  #gull-quay .qq-top section{width:62%;padding:.6em .78em}
+  #gull-quay .qq-controls{flex-direction:column;align-items:stretch;gap:4px}
+  #gull-quay .qq-controls button{min-height:38px}
+  #gull-quay h2{font-size:1.2em}
+  #gull-quay.qq-touch .qq-compass{bottom:calc(7vh + 82px)}
+}
+@media(max-height:560px) and (min-aspect-ratio:11/10) {
+  #gull-quay .qq-panel{padding:1.5em 4vw}
+  #gull-quay .qq-panel article{width:min(38em,59vw)}
+  #gull-quay h1{font-size:2.3em}
+  #gull-quay .qq-options{margin:.7em 0;gap:.5em;grid-template-columns:1fr 1fr}
+  #gull-quay [data-quest].qq-option {padding:.79em}
+  #gull-quay [data-quest].qq-option strong {font-size:1.25em}
+  #gull-quay .qq-prize,#gull-quay .qq-role,#gull-quay .qq-actions{margin:.68em 0}
+  #gull-quay .qq-top section{padding:.5em .8em}
+  #gull-quay .qq-top h2{font-size:1.09em}
+  #gull-quay .qq-top small{display:none}
+  #gull-quay .qq-controls button{min-height:38px}
+  #gull-quay .qq-compass{bottom:4vh}
+  #gull-quay:not(.qq-touch) .qq-compass{bottom:17vh}
+  #gull-quay .qq-active output{top:40%}
+}
+@media(min-aspect-ratio:11/10) {
+  #gull-quay:not(.qq-touch) .qq-compass{left:auto;right:2.7vw;bottom:4%;transform:none}
+  #gull-quay:not(.qq-touch) .qq-hint{left:2.7vw;max-width:36vw;transform:none;text-align:left}
+  #gull-quay.qq-touch .qq-hint{bottom:calc(4vh + clamp(48px,9vw,87px));left:3vw;transform:none;max-width:32vw}
+  #gull-quay.qq-touch .qq-compass{left:auto;right:3vw;transform:none;bottom:calc(4vh + clamp(48px,9vw,87px))}
+}
+#gull-quay.qq-landing :is(.qq-pads,.qq-top section,[data-quest=reset],[data-quest=guide]){display:none}
+#gull-quay.qq-landing .qq-controls{margin-left:auto}

@@ -1,0 +1,28 @@
+#gull-quay.blackwake[data-mode=kit] .bw-sheet{width:min(52em,66vw);padding-top:3vh;padding-bottom:3vh}
+.blackwake[data-mode=kit] .bw-shade{background:linear-gradient(95deg,#050e18fc,#081723f5 42%,#04121edb 63%,transparent 94%)}
+.blackwake[data-mode=kit] .bw-sheet h1{font-size:2.05em}
+.blackwake .wk{font-size:.95em;line-height:1.38}
+.blackwake .wk .wk-nav,.blackwake .wk .wk-row,.blackwake .wk section{display:flex;align-items:center;justify-content:space-between;gap:.75em}
+.blackwake .wk .wk-row{flex-wrap:wrap;margin:.7em 0 .3em;color:#f4d096}
+.blackwake .wk .wk-nav{justify-content:flex-start;flex-wrap:wrap;gap:.35em}
+.blackwake .wk button{flex-shrink:0;padding:.6em .95em}
+.blackwake .wk button[aria-pressed=true]{border-color:#a4e4db;background:#173941;color:#b7ffef}
+.blackwake .wk .bw-main{margin-left:auto}
+.blackwake .wk progress{display:block;appearance:none;width:100%;height:5px;background:#132d40;border:0;accent-color:#89e3d6;margin-bottom:.85em}
+.blackwake .wk progress::-webkit-progress-bar{background:#173443}
+.blackwake .wk progress::-webkit-progress-value{background:#89e3d6}
+.blackwake .wk .wk-stats{display:flex;gap:.3em 1em;flex-wrap:wrap;color:#b9cbcf;font-size:.93em;margin-bottom:.55em}
+.blackwake .wk .wk-stats b,.blackwake .wk .wk-trained,.blackwake .wk strong{color:#a9f3df;font-weight:650}
+.blackwake .wk .wk-note{font-size:.91em;color:#c4d5db;margin:.7em 0}
+.blackwake .wk .wk-next{color:#fff0d3}
+.blackwake .wk section{border-top:1px solid #bce0ff44;padding:.6em 0}
+.blackwake .wk section>div>div{font-size:.87em;color:#c2d0d8}
+.blackwake .wk [role=status]{padding:.45em .7em;margin:.6em 0;background:#153140db;border-left:2px solid #ffd694}
+@media(max-height:560px),(max-width:780px){
+  #gull-quay.blackwake[data-mode=kit] .bw-sheet{width:90vw;padding:1.5em 0 1.5em max(4vw,env(safe-area-inset-left))}
+  .blackwake[data-mode=kit] .bw-shade{background:#03101be8}
+  .blackwake .wk section{flex-wrap:wrap}
+  .blackwake .wk section>div{flex:1;min-width:min(18em,100%)}
+  .blackwake .wk button{min-height:3.1em}
+  .blackwake .wk .wk-nav{position:sticky;top:0;background:#091925f7;z-index:1;padding:.45em .15em}
+}

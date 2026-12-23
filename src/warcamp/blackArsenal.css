@@ -1,0 +1,26 @@
+#warcamp #wc-panel .wc-find-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#warcamp #wc-use.wc-vault-use:not([hidden]){bottom:max(17%,64px)!important}
+#warcamp #wc-panel[data-page=ironseal] header #wc-title{color:#ffe0aa!important;-webkit-text-fill-color:#ffe0aa!important;opacity:1;animation:none}
+#warcamp #wc-panel .ba-file{
+  display:flow-root;position:relative;margin:.8em 0;padding:1.1em 1.2em;
+  border:1px solid #765547;border-left:4px solid #bd3d31;
+  background:linear-gradient(115deg,#191f25 15%,#1c1f25ed 60%,#501d20ce),
+    repeating-linear-gradient(135deg,#0e1114 0 6px,#383e46 6px 7px);
+}
+#warcamp #wc-panel .ba-file small{color:#ffbc8c;font:700 .86em Consolas,monospace;letter-spacing:.12em}
+#warcamp #wc-panel .ba-file h3{color:#ffebc6;font-size:1.7em;margin:.32em 0}
+#warcamp #wc-panel .ba-file p{margin:0;color:#eee7d9;line-height:1.45}
+#warcamp .ba-file svg{float:right;width:22%;max-width:7.5em;margin:0 0 .6em .9em;fill:#14191e;stroke:#c89155;stroke-width:2}
+#warcamp .ba-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:1em;padding:.85em .4em;border-bottom:1px solid #49505a}
+#warcamp .ba-row b{color:#ffdfa1}
+#warcamp .ba-row small{color:#d3d8df;line-height:1.38}
+#warcamp .ba-row>span{font:700 .78em Consolas,monospace;letter-spacing:.09em;color:#c1b5a6}
+#warcamp .ba-keys,#warcamp .ba-progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5em}
+#warcamp #wc-panel .ba-keys button{flex-direction:column;justify-content:center;padding:.85em .3em;gap:.45em;border-radius:.3em}
+#warcamp #wc-panel .ba-keys svg{width:68%;max-width:4.6em;height:auto;fill:#26313a;stroke:#edc27f;stroke-width:3;stroke-linejoin:round}
+#warcamp #wc-panel .ba-keys button[aria-pressed=true]{border-color:#ef9062;background:#632726}
+#warcamp .ba-progress span{text-align:center;color:#ffdda8;background:#0d1116;font:bold .95em Consolas,monospace;padding:.75em 0;margin-top:.65em}
+@media(max-width:480px){
+  #warcamp #wc-panel .ba-keys button,#warcamp .ba-progress span{font-size:.82em}
+  #warcamp .ba-row button{max-width:7em}
+}

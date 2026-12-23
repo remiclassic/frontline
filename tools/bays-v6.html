@@ -1,0 +1,45 @@
+<!doctype html><title>Three metre prototypes</title><script type=module>
+import * as T from 'three/webgpu'
+import {sampleBay} from '/src/warcamp/PalisadeStudy.ts'
+import {paintedSheet} from '/src/warcamp/TimberFinish.ts'
+const r=new T.WebGPURenderer({forceWebGL:true,antialias:true})
+await r.init();r.setSize(1280,800)
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(44,1.6,.1,100)
+scene.background=new T.Color(0x303644)
+const sun=new T.DirectionalLight(0xffe4bd,3.2)
+scene.add(sun,new T.HemisphereLight(0xe1ecff,0xb09b9c,1.67))
+const mat=new T.MeshLambertMaterial({vertexColors:true,map:paintedSheet(),side:T.DoubleSide})
+const clay=new T.MeshLambertMaterial({color:0xd7cfc5,side:T.DoubleSide})
+const group=new T.Group();scene.add(group)
+const floor=new T.Mesh(new T.BoxGeometry(60,.2,36),new T.MeshLambertMaterial({color:0x616555}))
+scene.add(floor);floor.position.y=-.1
+const bays=[0,1,2].map(i=>[true,false].map(near=>{
+ const c=sampleBay(i,near),g=c.a.build()
+ c.finish.apply(g,c.uv,'C',true)
+ return g
+}))
+window.capture=(i,key)=>{
+ const back=key==='rear'||key==='inside',corner=key==='corner',slope=key==='grade'?.17:0
+ const [x,y,z,h]=({front:[1,2,7.6,2.65],rear:[-1,2,-7.6,2.65],detail:[1.3,3.2,3,3.2],inside:[-.9,2.4,-4,2.5],tips:[1.1,5.9,3.2,4.66],play:[0,1.7,13,2.6],run:[4,2,15,2.4],corner:[11,7,11,2],grade:[1,3,16,2.5],clay:[2,4,7.6,2.6],near:[0,2,27.9,2],far:[0,2,28.1,2]})[key]
+ const count=['run','grade','near','far'].includes(key)?7:corner?6:1
+ const lod=new T.LOD()
+ for(let l=0;l<2;l++){
+  const mesh=new T.InstancedMesh(bays[i][l],key==='clay'?clay:mat,count)
+  for(let j=0;j<count;j++){
+   const t=new T.Matrix4()
+   if(corner)t.makeRotationY(j<3?0:Math.PI/2).setPosition(j<3?-7.5+j*3:0,0,j<3?0:-1.5-(j-3)*3)
+   else{const u=3*(j-(count-1)/2);t.elements[1]=slope;t.setPosition(u,u*slope,0)}
+   mesh.setMatrixAt(j,t)
+  }
+  lod.addLevel(mesh,l?28:0)
+ }
+ group.add(lod);floor.rotation.z=Math.atan(slope)
+ sun.position.set(-4,8,back?-6:6)
+ cam.position.set(x,y,z);cam.lookAt(corner?-2:0,h,corner?-2:0)
+ floor.visible=false;r.info.reset();r.render(scene,cam)
+ const {drawCalls,triangles}=r.info.render
+ floor.visible=true;r.render(scene,cam)
+ group.clear()
+ return {drawCalls,triangles,level:lod.getCurrentLevel(),jpeg:r.domElement.toDataURL('image/jpeg',.95).split(',')[1]}
+}
+</script>

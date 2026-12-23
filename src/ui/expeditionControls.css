@@ -1,0 +1,35 @@
+/* Warcamp's quest overlay is at 85. Keep the match pads below the rotate prompt. */
+#touch[data-expedition] { z-index:86 }
+/* Reserve two health rows for the Captain and their companion. */
+#touch[data-expedition] #abilityBar {
+  left:var(--l);top:calc(var(--t) + 51px);
+  width:calc(3 * var(--power-size) + 42px);
+}
+#touch[data-expedition] .ability-mode { position:static;height:70% }
+#gull-quay.bw-touch .bw-infantry .bw-health { width:calc(3 * var(--power-size) + 42px) }
+#gull-quay.bw-touch .bw-infantry .bw-goal {
+  left:max(26%,calc(var(--l) + 3 * var(--power-size) + 45px));
+  right:max(32%,calc(var(--r) + 5 * var(--top-step)));width:auto;
+}
+.mobile-full #gull-quay.bw-touch .bw-infantry .bw-goal { right:max(32%,calc(var(--r) + 4 * var(--top-step))) }
+#gull-quay.bw-touch .bw-infantry .bw-mag {
+  top:calc(var(--t) + 45px);right:calc(var(--r) + 53px);max-width:calc(35vw - var(--r) - 58px);
+}
+#gull-quay.bw-touch .bw-infantry .bw-mag span { display:block }
+#gull-quay.bw-touch .bw-infantry .bw-boss {
+  top:calc(var(--t) + 50px);left:max(30%,calc(var(--l) + 3 * var(--power-size) + 52px));
+  right:35%;width:auto;
+}
+@media (max-width:700px) {
+  #gull-quay.bw-touch .bw-infantry .bw-goal small { display:none }
+}
+#touch[data-expedition] .t-map {
+  left:auto;right:calc(var(--r) + 4 * var(--top-step));width:44px;height:42px;
+  background:var(--glass);border:1px solid #fff1c840;justify-content:center;padding:0;
+}
+.mobile-full #touch[data-expedition] .t-map { right:calc(var(--r) + 3 * var(--top-step)) }
+#touch[data-expedition] :is(.t-retry,.t-m-score,.t-m-emotes,.t-m-build,.t-m-rally,
+  .t-m-shop,.t-m-cmd,.t-m-prev,.t-m-next,.t-m-travel,.t-m-down) { display:none!important }
+#gull-quay.blackwake > #castFlare { position:absolute }
+#gull-quay.blackwake > #radial { pointer-events:none;z-index:2;line-height:1.2 }
+#gull-quay.blackwake:has(#radial.show) .bw-field { visibility:hidden }

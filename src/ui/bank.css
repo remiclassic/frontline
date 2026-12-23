@@ -1,0 +1,62 @@
+#gull-quay.bn {
+  --line:#8bd0e160;--paper:#fff7dd;--gold:#f9d387;
+}
+#gull-quay.bn .qq-panel {background:
+  linear-gradient(90deg,#041125fa 0%,#091a30ed 25%,#0a20367a 49%,transparent 76%),
+  linear-gradient(0deg,#020d1f9c,transparent 38%)}
+#gull-quay.bn .qq-panel article {width:min(32em,48vw)}
+#gull-quay.bn .qq-sub {margin:.65em 0;color:#f7f0df;font-weight:400}
+#gull-quay.bn h1 {font-size:clamp(36px,4.85vw,88px);letter-spacing:-.04em}
+#gull-quay.bn .qq-panel .qq-prize {background:linear-gradient(90deg,#14334abc,transparent)}
+#gull-quay.bn .bn-light {color:#ffd789;filter:drop-shadow(0 0 9px #ffb34466)}
+#gull-quay.bn .qq-prize b {font-size:1.29em}
+#gull-quay.bn .qq-paper div {font:italic 1.13em/1.65 Georgia,serif;border-bottom:1px solid #91623e5c}
+#gull-quay.bn :is(.qq-actions,.qq-memories) {gap:.45em .78em}
+#gull-quay.bn .bn-status {color:#bde9ea;margin:.9em 0;line-height:1.4}
+#gull-quay.bn .bn-stop {color:#bde9ea;font-size:1.06em}
+#gull-quay.bn .bn-stop small {margin-bottom:.3em}
+#gull-quay.bn .bn-talk {
+  position:absolute;inset:auto 0 0;display:grid;justify-items:center;text-align:center;
+  background:linear-gradient(0deg,#020e1d 0%,#020d21ee 49%,transparent 100%);
+  padding:8vh 4vw max(3.6vh,env(safe-area-inset-bottom))
+}
+#gull-quay.bn .bn-talk p {
+  font:normal clamp(20px,1.8vw,32px)/1.32 Georgia,serif;max-width:min(45em,88vw);
+  text-wrap:balance;margin:.38em 0 0;
+}
+#gull-quay.bn .bn-talk small {font-weight:bold;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+#gull-quay.bn .bn-talk .qq-actions {justify-content:center}
+#gull-quay.bn .bn-flash {
+  position:absolute;left:50%;top:21%;transform:translateX(-50%);letter-spacing:.06em;
+  border:1px solid #b4efe77d;border-radius:6px;background:#071a2ede;color:#c4f4ea;
+  padding:.46em 1em;font-weight:600
+}
+#gull-quay.bn .qq-pin.bn-clear {color:#64ffd1;text-shadow:0 0 10px #1ae0ad}
+#gull-quay.bn [data-helm=action] {font:600 clamp(14px,1.8vw,22px)/1 "Segoe UI",sans-serif}
+#gull-quay.bn [data-helm].bn-ready {border-color:var(--gold);box-shadow:0 0 16px #edac4877,inset 0 0 10px #f5bc4877}
+#gull-quay.bn .qq-pads [data-helm=brake] {margin-left:auto}
+#gull-quay.bn[data-route=beacon] .qq-pads [data-helm=brake] {display:none}
+#gull-quay.bn[data-route=beacon] .qq-pads [data-helm=action] {margin-left:auto}
+#gull-quay.bn .qq-controls button {min-width:5.2em}
+@media(max-aspect-ratio:11/10) {
+  #gull-quay.bn .qq-panel {background:linear-gradient(0deg,#061325cc 5%,#07182aad 40%,transparent 75%);padding:29vh 4vw 3vh}
+  #gull-quay.bn .qq-panel article {width:100%}
+  #gull-quay.bn .qq-prize b {font-size:1.14em}
+  #gull-quay.bn .qq-pads {gap:.3em}
+  #gull-quay.bn .bn-flash {top:25%}
+  #gull-quay.bn .bn-talk p {font-size:clamp(17px,4.5vw,24px)}
+  #gull-quay.bn .qq-pads [data-helm] {width:min(16vw,70px)}
+}
+@media(max-height:560px) and (min-aspect-ratio:11/10) {
+  #gull-quay.bn .qq-panel article {width:min(38em,57vw)}
+  #gull-quay.bn .qq-panel {padding:1em 4vw}
+  #gull-quay.bn h1 {font-size:2.15em;margin:.15em 0}
+  #gull-quay.bn .qq-sub {font-size:1em;line-height:1.4}
+  #gull-quay.bn .qq-panel :is(.qq-prize,.qq-role) {padding:.6em 0;margin:.55em 0}
+  #gull-quay.bn .qq-panel :is(.qq-memories,.qq-actions) {margin-top:.42em}
+  #gull-quay.bn .qq-panel [data-bank] {min-height:36px;padding:.56em .82em}
+  #gull-quay.bn .qq-panel [data-bank].qq-link {min-height:30px;padding:.3em 0}
+  #gull-quay.bn .bn-talk p {font-size:clamp(15px,4.1vh,20px);line-height:1.25}
+  #gull-quay.bn .bn-talk .qq-actions {margin-top:.4em}
+  #gull-quay.bn .bn-talk button {min-height:36px}
+}

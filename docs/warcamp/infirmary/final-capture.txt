@@ -1,0 +1,172 @@
+Port 5391 is in use, trying another one...
+CAPTURE final
+WebGPU
+{ backend: 'WebGPU', quality: 'medium', resolution: [ 1152, 648 ] }
+final-front
+{
+  interval: '10.3/15.4/16.8/20.7',
+  cpu: '6.7/8.4/9.4/10.1',
+  gpuDist: '1.18/1.245/1.245/1.245',
+  heap: 454176567,
+  meshBytes: 5862292,
+  frameMedian: 10.300000011920929,
+  cpuMedian: 6.699999988079071,
+  gpuMedian: 1.179648,
+  lod: [ 61236, 84696, 116160 ],
+  gpu: 1.1692581463414633,
+  frameCalls: 405,
+  frameTris: 1610158,
+  lights: 3,
+  casters: 399,
+  materials: 74,
+  render: {
+    calls: 721,
+    frameCalls: 4,
+    drawCalls: 405,
+    triangles: 1610158,
+    points: 0,
+    lines: 0,
+    timestamp: 1.179648
+  },
+  memory: {
+    attributes: 1570,
+    attributesSize: 151783386,
+    geometries: 377,
+    indexAttributes: 85,
+    indexAttributesSize: 6741210,
+    indirectStorageAttributes: 0,
+    indirectStorageAttributesSize: 0,
+    programs: 197,
+    programsSize: 1830956,
+    readbackBuffers: 0,
+    readbackBuffersSize: 0,
+    renderTargets: 4,
+    storageAttributes: 0,
+    storageAttributesSize: 0,
+    textures: 41,
+    texturesSize: 120712254,
+    uniformBuffers: 787,
+    uniformBuffersSize: 154720,
+    total: 281222526
+  },
+  ms: 11.085185185258771,
+  boot: 10677
+}
+{
+  interval: '11.7/16.9/18.6/21.9',
+  cpu: '7.4/9.4/9.7/11.2',
+  gpuDist: '1.114/1.245/1.245/1.376',
+  heap: 462786155,
+  meshBytes: 5862292,
+  frameMedian: 11.700000017881393,
+  cpuMedian: 7.4000000059604645,
+  gpuMedian: 1.1141120000000002,
+  lod: [ 61236, 84696, 116160 ],
+  gpu: 1.1380885853658542,
+  frameCalls: 402,
+  frameTris: 1607403,
+  lights: 3,
+  casters: 396,
+  materials: 75,
+  render: {
+    calls: 1141,
+    frameCalls: 4,
+    drawCalls: 402,
+    triangles: 1607403,
+    points: 0,
+    lines: 0,
+    timestamp: 1.114112
+  },
+  memory: {
+    attributes: 1570,
+    attributesSize: 151783386,
+    geometries: 377,
+    indexAttributes: 85,
+    indexAttributesSize: 6741210,
+    indirectStorageAttributes: 0,
+    indirectStorageAttributesSize: 0,
+    programs: 197,
+    programsSize: 1830956,
+    readbackBuffers: 0,
+    readbackBuffersSize: 0,
+    renderTargets: 4,
+    storageAttributes: 0,
+    storageAttributesSize: 0,
+    textures: 41,
+    texturesSize: 120712254,
+    uniformBuffers: 786,
+    uniformBuffersSize: 154704,
+    total: 281222510
+  },
+  ms: 12.188888889036061,
+  boot: 10677
+}
+final-angle
+final-inside
+final-side
+final-rear
+final-roof
+final-badge
+final-banner
+final-curtain
+final-bed
+final-chest
+final-counter
+final-day
+final-sunset
+final-night
+final-street
+final-storage
+final-medium
+final-far
+final-skyline
+Approach {
+  sage: {
+    place: 'infirmary',
+    name: 'Sage',
+    role: 'Camp medic',
+    question: 'Can I help?',
+    reply: 'There’s always room on the care team. Try the field lesson, then visit the barracks to travel with Clover.',
+    line: 'Meet your fellow medics and learn field care.'
+  },
+  dialogue: '\n' +
+    '    \n' +
+    '    The WarcampSage\n' +
+    '    \n' +
+    '    \n' +
+    '      \n' +
+    '      \n' +
+    '      \n' +
+    '    \n' +
+    '    \n' +
+    '  Close\n' +
+    '  Camp medic“Meet your fellow medics and learn field care.”Can I help?Wave goodbye\n' +
+    '    \n' +
+    '    \n' +
+    '  InfirmaryOpen now\n' +
+    '    \n' +
+    '    \n' +
+    '  Show me the wayFollow the marker'
+}
+Sage panel 
+    
+    
+      
+      
+      
+    
+    
+  
+    Golden Crown · StationInfirmary
+    
+    
+      
+      
+      
+    
+    
+  Back
+  Sage · Meet your fellow medics and learn field care.Skill trainerModules & specializationsField suppliesCraft consumables
+    
+    
+  CraftingRecipes & materialsMedic lessonFirst aidApothecaryTrade spare materials for trail tonic

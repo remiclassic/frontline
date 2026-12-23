@@ -1,0 +1,263 @@
+import * as T from 'three/webgpu';
+import { GeoAcc,UNIT } from '../world/Geo';
+import { MAT_WOOD,MAT_STONE } from '../world/Colliders';
+import { transformSince } from '../render/creatures/Sculpt';
+import { hash2 } from '../core/math';
+import { site,BUILDING_OFFSET } from './Places';
+import type { Workshop,Inscribe } from './Settlement';
+import { Architecture,cutBlock,finish } from './IronwildArchitecture';
+import { architectureKit,ironwildPalette } from './IronwildKit';
+import { canopy,pennon } from './IronwildCloth';
+import { furnishings } from './IronwildProps';
+import { supplyKit } from './IronwildSupply';
+import {tavernKit} from './IronwildTavern';
+
+import { hewn } from './Heroic';
+import { reliefs } from './IronwildReliefs';
+
+const {oak,heart,iron,brass,gold,red,dark,lit}=ironwildPalette;
+const sides=[-1,1],pi=Math.PI;
+export function buildAcorn(w:Workshop,sign:Inscribe){
+  const p=site('tavern'),f=w.frame(p.x,p.z,p.yaw),v=-BUILDING_OFFSET.lodge;
+  // Proxies mirror the old lodge, banquet, chimney and serving bar.
+  w.paths.push([...f.w(0,v),4.54,5.11]);
+  const box=(x:number,y:number,z:number,l:number,h:number,d:number,mat=MAT_STONE)=>
+    w.col.addBox(...f.w(x,z),l/2,d/2,p.yaw,f.y0+y,f.y0+y+h,mat);
+  box(0,0,v-4,9.6,4.15,.26);
+  box(0,4.14,v,11.16,3.4,9.856,MAT_WOOD);
+  box(-3.22,0,-7.94,1.124,7.71,1.191);
+  box(0,.06,-7.14,3.738,.996,.77,MAT_WOOD);
+  for(const s of sides){
+    box(s*2.3095,0,1.03,.12,2.736,.131,MAT_WOOD);
+    box(s*2.3095,0,-.618,.123,3.363,.144,MAT_WOOD);
+    w.col.addCyl(...f.w(s*3.414,.154),.32,f.y0,f.y0+.806,MAT_WOOD);
+    box(s*4.8,0,v,.27,4.15,8);
+    box(s*3.695,0,-1.22,2.21,4.15,.29);
+    const [u,z]=f.w(s*2.56,-4.64);
+    w.col.addBox(u,z,2.569/2,.435,0,f.y0,f.y0+.73,MAT_WOOD);
+    for(const t of sides)w.col.addBox(u,z+t*.983,1.28,.2105,0,f.y0+.412,f.y0+.515,MAT_WOOD);
+    w.col.addCyl(...f.w(s*2.833,-7.91),.481,f.y0,f.y0+1.287,MAT_WOOD);
+  }
+  const [cx,cz]=f.w(-3.22,-7.94);
+  w.world.smokers.push({x:cx,y:f.y0+7.907,z:cz,kind:'chimney'});
+  if(!GeoAcc.geometryEnabled)return;
+  const a=w.miniature?w.acc(p.x,p.z):new Architecture(),start=a.vertexCount;
+  const kit=architectureKit(()=>a),{b,rod,disc,beam,roof,stone,casement,garden,hangingLamp,arch}=kit;
+  const {barrel,crate,shield}=furnishings(a,kit),{chest,sack}=supplyKit(a,kit);
+  const {acorn,leaf,hoop,mug,bottle,dish,pot,basket,candle,spoon,table}=tavernKit(a,kit);
+  function place(from:number,x:number,y:number,z:number,yaw=0,l=1,h=l,d=l){
+    transformSince(a,from,new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(l,h,d)).setPosition(x,y,z));
+  }
+  function motif(x:number,y:number,z:number,k:number){
+    const i=a.vertexCount;acorn();place(i,x,y,z,0,k);
+  }
+  function light(u:number,y:number,d:number,fire=false){
+    const [x,z]=f.w(u,d);
+    w.world.pendants.push({x,y:f.y0+y,z,fire});
+  }
+  const wall=(x:number,y:number,z:number,l:number,h:number,d:number)=>
+    b(x,y,z,l,h,d,0xd59c71,0,UNIT.box,0,finish.plaster);
+  sign(f,'The Copper Acorn',0,3.847,-.302,4.81);
+  for(let j=-9;j<=9;j++)b(0,.017,v+j*.434,9.57,.083,.428,j%2?oak:0x654036);
+  wall(0,2.07,v-4,9.6,4.14,.26);
+  for(const z of [-1.22,v-4]) {
+    b(0,5.737,z,10.732,3.453,.315,0xc8875f,0,UNIT.prism,0,finish.plaster);
+    b(0,4.011,z,10.264,.604,.841,heart);
+    for(const s of sides){
+      rod(s*4.912,4.068,0,7.219,z+.194,.191,heart);
+      beam(s*1.241,5.224,z,.196,2.445,.44);
+      rod(s*1.239,5.814,s*3.082,4.139,z,.151,heart);
+    }
+  }
+  roof(5.631,7.452,.608,-.516,-10.047,9,14,'awning');
+  for(const s of sides){
+    const x=s*4.8;
+    wall(x,2.07,v,.27,4.14,8);
+    wall(s*3.695,2.072,-1.22,2.21,4.144,.29);
+    for(let j=0;j<5;j++){
+      const z=-1.29-j*2;
+      beam(x,2.028,z,.456,4.13,.273);
+      for(let k=0;k<2;k++)stone(x,.199+k*.391,z,.65,.419,.571,j+k);
+      if(j===4)continue;
+      for(const t of sides){
+        const i=a.vertexCount;casement(1.035,1.218,false);
+        place(i,x+s*t*.162,2.069,z-1,t*s*pi/2);
+      }
+      stone(x,.369,z-1,.422,.715,1.582,j);
+      rod(s*4.65,2.937,s*3.579,4.058,z,.183,heart);
+    }
+    for(const h of [.842,3.813])b(x,h,v,.414,.21,8.375,heart);
+    for(const u of [2.591,4.803]){
+      b(s*u,2.302,-.958,.503,3.771,.551,heart);
+      for(let j=0;j<2;j++)stone(s*u,.224+j*.421,-.929,.912-j*.169,.463,.939-j*.061,j+2);
+      for(const h of [.899,3.842]){
+        b(s*u,h,-.958,.612,h>2?.566:.157,.611,h>2?iron:brass,0,hewn(0,4,true,true));
+        for(const t of sides)disc(s*u+t*.154,h,-.631,.099,.058,gold);
+      }
+      rod(s*u,2.863,s*(u-.891),3.819,-.912,.251,oak);
+    }
+    for(const [u,y,z,l,h] of [[3.69,2.056,-1.031,1.243,1.41],[1.847,4.999,-.878,1.034,.891],[3.49,2.073,-9.465,1.411,1.391]]){
+      const i=a.vertexCount;casement(l,h,false);place(i,s*u,y,z,z<-9?pi:0);
+      garden(s*u,y-h/2-.159,z+(z<-9?-.18:.18),l+.288,5,u===1.847);
+    }
+    for(let j=0;j<5;j++)stone(s*(.478+j*.961),.321,-9.382,.958,.689,.521,j+3);
+    beam(s*2.133,2.041,-9.299,.208,4.061,.519);
+    const lamp=a.vertexCount;hangingLamp(0,0,0);place(lamp,s*3.983,2.621,-.392,0,1.436);
+    light(s*3.983,2.621,-.392);
+    rod(s*3.983,3.109,s*3.983,3.703,-.392,.063,iron);
+  }
+  // Gable seal, bright copper over a recessed walnut escutcheon.
+  b(0,5.541,-.852,2.147,.284,2.147,dark,0,UNIT.cyl,pi/2);
+  hoop(0,5.541,-.695,.986,brass);
+  const foliage=a.vertexCount;
+  for(const s of sides)leaf(s);
+  place(foliage,0,5.429,-.344,0,1.068);
+  motif(0,5.511,-.307,1.137);
+  b(0,3.847,-.544,5.109,.809,.384,dark,0,hewn(0,7));
+  for(const s of sides){
+    b(0,3.847+s*.373,-.27,4.934,.078,.107,brass);
+    b(s*2.454,3.847,-.278,.105,.747,.127,brass);
+    for(const t of sides){
+      b(s*2.404,3.847+t*.289,-.218,.216,.216,.134,brass,.785,reliefs.socket);
+      disc(s*2.404,3.847+t*.289,-.139,.085,.063,iron);
+    }
+  }
+  const awning=a.vertexCount;
+  canopy(a,kit,11);place(awning,0,-.078,-.459,0,1.14,.988,1.49);
+  b(-5.518,3.564,-.911,2.079,.214,.273,heart,-.036);
+  rod(-4.91,2.616,-5.71,3.534,-.936,.166,oak);
+  for(const s of sides){
+    for(let j=0;j<3;j++)hoop(-5.938+s*.359,3.421-j*.115,-.911,.078,iron);
+    b(-5.938,2.537+s*.563,-.908,1.117,.091,.244,brass);
+    b(-5.938+s*.555,2.537,-.908,.09,1.119,.249,brass);
+  }
+  b(-5.938,2.537,-.918,1.128,1.128,.204,dark);
+  motif(-5.938,2.498,-.75,.624);
+  // Refractory arch and battered courses taper into the existing flue.
+  for(let j=0;j<19;j++){
+    const width=j<5?1.849:j<8?1.531:1.097;
+    for(const t of sides)stone(-3.22+t*width*.25,.201+.399*j,-7.94,width*.498,.412,1.175,j+t);
+  }
+  for(const y of [7.094,7.693])stone(-3.22,y,-7.94,1.391,.231,1.422,17);
+  b(-3.22,7.541,-7.94,1.284,.137,1.283,brass);
+  arch(-3.22,.902,-7.114,.778,.543);
+  b(-3.22,.701,-7.313,1.284,1.198,.059,dark);
+  disc(-3.22,1.01,-7.32,1.264,.051,dark);
+  stone(-3.22,.125,-7.049,2.077,.204,.849,7);
+  b(-3.22,1.959,-7.131,2.043,.198,.577,oak,0,hewn(0,3));
+  motif(-3.22,2.312,-7.106,.472);
+  for(let j=-2;j<=2;j++){
+    b(-3.22+j*.133,.298,-6.991,.134,.144,.493,heart,j*.128,UNIT.cyl,pi/2);
+    const h=.267+.326*hash2(j,4,6);
+    b(-3.22+j*.118,.358+h*.47,-7.022,.231,h,.274,ironwildPalette.hot,j*.104,UNIT.cone4);
+    b(-3.22+j*.113,.391+h*.21,-6.908,.134,h*.61,.129,lit,-j*.12,UNIT.ico);
+  }
+  light(-3.22,.697,-6.817,true);
+  basket(-4.269,.074,-6.841,true);
+  pot(-3.838,2.064,-7.132);
+  // The pinboard is scenery. Keep the existing notice and quest routes independent.
+  b(3.267,2.176,-9.042,1.984,1.409,.188,heart);
+  for(const s of sides){
+    b(3.267,2.176+s*.684,-8.926,2.121,.103,.117,oak);
+    b(3.267+s*.953,2.176,-8.926,.118,1.32,.117,oak);
+  }
+  for(let j=0;j<4;j++){
+    const x=2.642+(j%2)*.562,y=1.903+Math.floor(j/2)*.566;
+    b(x,y,-8.919,.458,.485,.023,j===1?0xddac72:0xffdda6,(j-2)*.045,UNIT.box,0,finish.plain);
+    disc(x,y+.175,-8.889,.053,.035,brass);
+    for(let k=0;k<4;k++){
+      const u=x-.139+.032*Math.sin(k+j),h=y+.087-k*.066;
+      rod(u,h,u+.192+.081*hash2(j,k,5),h+.021*Math.sin(j-k),-8.898,.012,heart);
+    }
+    disc(x+.147,y-.147,-8.881,.074,.025,red);
+  }
+  shield(3.824,2.202,-8.821);
+  for(const z of [-3.29,-5.29,-7.29]){
+    b(0,4.191,z,9.57,.214,.197,heart);
+    for(const s of sides)rod(0,5.464,s*1.461,4.229,z,.14,oak);
+    b(0,5.772,z,.203,3.27,.215,heart);
+  }
+  // Serving rail and three recessed panels.
+  b(0,.566,-7.14,3.723,1.008,.744,heart);
+  for(let i=-7;i<=7;i++)b(i*.242,.565,-6.741,.229,.866,.071,oak,0,hewn(1,i));
+  for(const h of [.174,.996])b(0,h,-6.677,3.748,.129,.143,heart);
+  for(let j=-1;j<=1;j++){
+    for(const s of sides)rod(1.192*j-.562,.581+s*.376,1.192*j+.562,.581-s*.376,-6.664,.093,heart);
+    b(0,1.116,-7.14+j*.299,3.921,.146,.296,oak,0,hewn(0,6+j));
+  }
+  for(const s of sides){
+    for(const x of [.617,1.812]){
+      b(s*x,.616,-6.626,.154,1.087,.153,heart);
+      for(const h of [.163,1.014]){
+        b(s*x,h,-6.624,.191,.143,.19,brass);
+        disc(s*x,h,-6.501,.061,.052,iron);
+      }
+    }
+    hangingLamp(s*1.581,1.551,-7.147);
+    beam(s*1.806,1.519,-8.965,.142,2.906,.318);
+    for(const h of [.861,1.554,2.239]){
+      b(s*1.164,h,-8.882,1.285,.127,.528,oak);
+      for(let i=0;i<4;i++){
+        const n=Math.floor(hash2(i,Math.round(h*100),s)*4);
+        if(n===2&&i===3)continue;
+        const group=a.vertexCount;
+        bottle(0,0,0,[0x246556,0xb95e26,0x553957,0x337577][n]);
+        place(group,s*(.715+i*.291),h+.067,-8.882,0,.792+n*.138);
+      }
+    }
+  }
+  pennon(a,kit,0,3.466,-8.907,1.857);
+  barrel(2.833,-7.91,.481,1.287);
+  chest(3.875,.069,-8.053);
+  bottle(1.164,1.191,-7.016,0x27695e);
+  mug(-1.096,1.191,-6.953);
+  candle(-.689,1.191,-6.947);
+  dish(.668,1.19,-7.046,brass);
+  spoon(-.151,1.219,-6.951);
+  for(const s of sides){
+    const group=a.vertexCount;
+    table();
+    dish(.456,.854,.038,oak);
+    mug(-.844,.854,.229,true);
+    mug(.862,.854,-.281);
+    bottle(-.426,.854,-.119,0xcd8353,true);
+    candle(0,.854,0);
+    place(group,s*2.56,.035,-4.64,pi/2);
+    hangingLamp(s*2.56,2.638,-4.64);
+    b(s*2.56,3.513,-4.64,.038,1.336,.04,iron);
+    light(s*2.56,2.638,-4.64);
+    b(s*4.573,2.638,-4.64,.15,1.521,.661,heart);
+    const flag=a.vertexCount;pennon(a,kit,0,0,0,1.561);place(flag,s*4.457,3.394,-4.64,-s*pi/2);
+    barrel(s*3.414,.154,.411,1.031);
+    for(const z of [1.03,-.618]){
+      const h=z>0?2.978:3.438;
+      b(s*2.3095,h/2,z,.134,h,.144,heart);
+      for(const y of [.206,h-.175])b(s*2.3095,y,z,.196,.122,.203,brass);
+    }
+    rod(s*2.31,2.262,s*1.868,2.949,1.03,.107,oak);
+    for(let i=0;i<8;i++){
+      const u=s*(4.902+.784*hash2(i,s,4));
+      b(u,.153,-.851+.489*Math.sin(i),.199,.386+.301*hash2(i,s,2),.214,i%2?0x578527:0x899533,.496*Math.cos(i),UNIT.cone4);
+    }
+    for(let j=0;j<3;j++)stone(s*(.423+j*.853),-.039,-.931,.847,.213,.659,j+4);
+    b(1.113*s,.075,-3.741,.061,.012,5.746,gold);
+  }
+  b(0,.062,-3.741,2.376,.019,5.752,red);
+  for(const z of [-6.531,-.964])b(0,.076,z,2.239,.014,.067,gold);
+  motif(-3.414,.613,.557,.321);
+  sack(-4.154,.027,.014);
+  crate(4.276,.021,-.014);
+  basket(4.289,.788,.014);
+  for(let j=-3;j<=3;j++)for(let k=0;k<3;k++){
+    const r=hash2(j,k,13);
+    b(j*.893+k%2*.324,-.066,-.318+k*.572,.886,.147+r*.026,.564,
+      r>.48?0x886e69:0x806e75,0,cutBlock(j+5*k,false,true),0,finish.stone,1);
+  }
+  if(a instanceof Architecture)a.occlude();
+  place(start,p.x,f.y0,p.z,p.yaw);
+  if(a instanceof Architecture){
+    const mesh=a.mesh();mesh.name='Ironwild Acorn';
+    w.world.scenery.add(mesh);
+    if('districts' in w.world&&Array.isArray(w.world.districts))w.world.districts.push(mesh.geometry);
+  }
+}

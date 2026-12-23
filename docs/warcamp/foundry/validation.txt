@@ -1,0 +1,8 @@
+Station mechs
+Released [ true, false ]
+EXIT tools/foundry.mjs 0
+EXIT node_modules/typescript/bin/tsc 0
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Duration  7.63s (tests 52%, transform 30%, import 18%)
+EXIT node_modules/vitest/vitest.mjs 0

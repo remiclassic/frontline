@@ -1,0 +1,65 @@
+// Instrument the real generators only in the review server. Capture local
+// triangles before their shop placement and before district index compaction.
+export function instrument(code,id){
+ if(!id.endsWith('/Acorn.ts'))return;
+ const parts=[
+ ['Tankard', 'mug(-1.096', 'candle(-.689'],
+ ['Mug', 'mug(-.844', 'mug(.862'],
+ ['Barrel', 'barrel(2.833', 'chest(3.875'],
+ ['Jug', 'bottle(-.426', 'candle(0'],
+ ['Bottle', 'bottle(1.164', 'mug(-1.096'],
+ ['Tray', 'dish(.668', 'spoon(-.151'],
+ ['Platter', 'dish(.456', 'mug(-.844'],
+ ['Candle', 'candle(-.689', 'dish(.668'],
+ ['Lantern', 'hangingLamp(s*1.581', 'beam(s*1.806'],
+ ['Logs', 'basket(-4.269', 'pot(-3.838'],
+ ['Chest', 'chest(3.875', 'bottle(1.164'],
+ ['Leaves', 'for(const s of sides)leaf', 'place(foliage'],
+ ['Acorn', 'motif(0,5.511', 'b(0,3.847'],
+ ['Spoon', 'spoon(-.151', 'for(const s of sides){'],
+ ['Fruit', 'basket(4.289', 'for(let j=-3'],
+ ['Pot', 'pot(-3.838', '// Serving'],
+ ['Bench', 'table();', 'dish(.456'],
+ ['Sack', 'sack(-4.154', 'crate(4.276'],
+ ['Crate', 'crate(4.276', 'basket(4.289'],
+ ['Bar', 'b(0,.566,-7.14', 'for(const s of sides){']
+ ];
+ for(const [name,start,end] of parts){
+   const i=code.indexOf(start),j=code.indexOf(end,i);
+   if(i<0||j<0)throw Error('Unknown prop '+name);
+   code=code.slice(0,i)+'const start'+name+'=a.pos.length;'+code.slice(i,j)+
+    ';((globalThis as any).__props??={}).'+name+'=a.pos.slice(start'+name+');'+code.slice(j);
+ }
+ return code;
+}
+export async function propSheet(page,out,pass){
+ const data=await page.evaluate(async()=>{
+  const T=await import('/node_modules/three/build/three.module.js');
+  const r=new T.WebGLRenderer({antialias:true});
+  r.setSize(440,400);
+  const canvas=document.createElement('canvas');canvas.width=2200;canvas.height=1836;
+  const c=canvas.getContext('2d');c.fillStyle='#202633';c.fillRect(0,0,2200,1836);
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1.1,.01,100);
+  const sun=new T.DirectionalLight(0xfff4dc,3.1);sun.position.set(-4,7,4);
+  scene.add(sun,new T.HemisphereLight(0xe0edff,0x9995a0,1.28));
+  scene.background=new T.Color(0xbac1cc);
+  const mat=new T.MeshStandardMaterial({color:0xa6a6a6});
+ ['Tankard', 'Mug', 'Barrel', 'Jug', 'Bottle', 'Tray', 'Platter', 'Candle', 'Lantern', 'Logs', 'Chest', 'Leaves', 'Acorn', 'Spoon', 'Fruit', 'Pot', 'Bench', 'Sack', 'Crate', 'Bar'].forEach((name,i)=>{
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(window.__props[name],3));
+    g.computeVertexNormals();g.center();g.computeBoundingBox();
+    const size=g.boundingBox.getSize(new T.Vector3());
+    const m=new T.Mesh(g,mat);scene.add(m);
+    cam.position.set(.46,.31,1).normalize().multiplyScalar(Math.max(size.x,size.y,size.z)*2.24);
+    cam.lookAt(0,0,0);r.render(scene,cam);
+    const x=i%5*440,y=Math.floor(i/5)*459;
+    c.drawImage(r.domElement,x+2,y,436,400);
+    c.fillStyle='#fff2d7';c.font='600 23px Segoe UI';c.fillText(name,x+24,y+436);
+    scene.remove(m);g.dispose();
+  });
+  r.dispose();return canvas.toDataURL().split(',')[1];
+ });
+ const {writeFileSync}=await import('node:fs');
+ writeFileSync(out+'/'+pass+'-props.png',Buffer.from(data,'base64'));
+}
+

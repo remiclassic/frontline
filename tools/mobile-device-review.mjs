@@ -1,0 +1,58 @@
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+import {mkdirSync} from 'node:fs';
+const require=createRequire(import.meta.url);
+const {chromium}=require(require.resolve('playwright-core',{paths:[process.cwd(),process.cwd()+'/tmp/mobile-tools']}));
+const out='tmp/'+(process.argv[3]||'mobile-rare');
+mkdirSync(out,{recursive:true});
+const browser=await chromium.launch({channel:'chrome'});
+try{
+ const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:812,height:375}});
+ const errors=[];
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+ const session=await p.context().newCDPSession(p);
+ await session.send('Emulation.setSafeAreaInsetsOverride',{insets:{left:44,right:44,top:0,bottom:21}});
+ await p.addInitScript(()=>localStorage.setItem('frontline.settings.v1',JSON.stringify({quality:'low',renderScale:.55,hudScale:1,campLeft:true,binds:{KeyV:'KeyP'},touchOrder:['jump','jump'],touchSize:2})));
+ await p.goto((process.argv[2]||'http://127.0.0.1:5394')+'/play.html?camp&gpu&touch&nowarm',{waitUntil:'commit'});
+ await p.waitForFunction(()=>window.__game?.camp&&__game.bootMs>0,null,{timeout:120000});
+ console.log(await p.evaluate(()=>[__game.gr.backend,__game.gr.gpuName,__game.settings.data.touchSize,__game.settings.data.binds.Period]));
+ await p.evaluate(()=>{__game.camp.walker.skip();__game.camp.close()});
+ const check=async(name,selector)=>{
+   await p.waitForTimeout(600);
+   await p.screenshot({path:out+'/'+name+'.png'});
+   const outside=await p.evaluate(sel=>[...document.querySelectorAll(sel)].filter(e=>e.checkVisibility({visibilityProperty:true})).flatMap(e=>{
+     const r=e.getBoundingClientRect();
+     return r.width&&(r.x<43||r.right>innerWidth-43||r.bottom>innerHeight-20)?[[e.dataset.tb||e.className,r.x,r.right,r.bottom]]:[];
+   }),selector);
+   console.log(name,outside);assert.deepEqual(outside,[]);
+ };
+ const legacy=await p.evaluate(()=>__game.settings.data);
+ assert.equal(legacy.touchSize,1.2);assert.equal(legacy.binds.Period,'KeyP');
+ await check('cutout-camp','#wc-stick,#wc-hud button');
+ await p.locator('.mc-deploy').tap();await check('cutout-table','.mc-head button,.mc-detail button');
+ await p.evaluate(()=>{__game.camp.close();__game.startMatch(false,false,{...__game.recommended(),map:'valley',layer:'',mode:'conquest',vehicles:true})});
+ await p.waitForFunction(()=>__game.state==='deploy',null,{timeout:100000});
+ await check('cutout-deploy','#deployBtn,.dep-tabs button');
+ await p.locator('#deployBtn').tap();
+ await p.waitForFunction(()=>__game.state==='playing');
+ await check('cutout-combat','#touch .t-btn,#abilityBar button');
+ await p.close();
+ const mouse=await browser.newPage({viewport:{width:1920,height:1080},hasTouch:false});
+ mouse.on('pageerror',e=>errors.push(e.message));
+ await mouse.addInitScript(()=>localStorage.setItem('frontline.settings.v1',JSON.stringify({quality:'low',renderScale:.55})));
+ await mouse.goto((process.argv[2]||'http://127.0.0.1:5394')+'/play.html?camp&gpu&notouch&nowarm',{waitUntil:'commit'});
+ await mouse.waitForFunction(()=>window.__game?.bootMs&&__game.camp,null,{timeout:120000});
+ await mouse.evaluate(()=>__game.camp.walker.skip());
+ await mouse.waitForFunction(()=>__game.camp.browsing);
+ await mouse.keyboard.press('Escape');
+ await mouse.waitForFunction(()=>!__game.camp.browsing,null,{timeout:5000});
+ assert.equal(await mouse.evaluate(()=>!!__game.touch),false);
+ await mouse.locator('.wc-bar [data-camp=command]').click();
+ await mouse.waitForFunction(()=>__game.camp.browsing);
+ await mouse.screenshot({path:out+'/desktop-table.png'});
+ await mouse.keyboard.press('Escape');
+ await mouse.waitForFunction(()=>!__game.camp.browsing,null,{timeout:5000});
+ await mouse.screenshot({path:out+'/desktop-return.png'});
+ console.log('Desktop mouse and Escape passed');
+ assert.deepEqual(errors,[]);
+}finally{await browser.close()}

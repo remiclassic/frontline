@@ -1,0 +1,64 @@
+import {Quaternion,Vector3} from 'three/webgpu';
+import {FIGURE} from '../render/creatures/Figure';
+import {solveLimb} from '../render/SoldierRig';
+
+const down=new Vector3(0,-1,0);
+// Preserve the elbow bend plane across the hand/shoulder singularity.
+// A fixed hint alone flips sides when the sword crosses that line.
+function guideArm(r,pair,dt,i){
+ const arm=r.armU[i],fore=r.armL[i],paw=r.paws[i].mesh;
+ const shape=FIGURE[r.character],weapon=i?r.weapon:r.shield;
+ const hand=r.spine.worldToLocal(weapon.getWorldPosition(new Vector3()));
+ const reach=hand.clone().sub(arm.position);
+ const axis=reach.clone().normalize();
+ const state=r.protector;
+ const hint=down.clone().applyQuaternion(arm.quaternion);
+ const tangent=hint.addScaledVector(axis,-hint.dot(axis));
+ if(tangent.lengthSq()<1e-6)tangent.set(1,-1,0).projectOnPlane(axis);
+ tangent.normalize();
+ const old=i?state.armGuide:state.shieldGuide;
+ if(old?.pair===pair){
+  const angle=axis.angleTo(old.axis);
+  if(angle>dt*16){
+   const arc=new Quaternion().setFromUnitVectors(old.axis,axis);
+   axis.copy(old.axis).applyQuaternion(new Quaternion().slerp(arc,dt*16/angle));
+  }
+ }
+ const palm=arm.quaternion.clone().multiply(fore.quaternion).multiply(paw.quaternion);
+ if(old?.pair===pair){
+  const pole=old.pole.applyQuaternion(new Quaternion().setFromUnitVectors(old.axis,axis));
+  const turn=Math.atan2(axis.dot(pole.clone().cross(tangent)),pole.dot(tangent));
+  tangent.copy(pole.applyAxisAngle(axis,Math.max(-dt*8,Math.min(dt*8,turn))));
+ }
+ const a=shape.arm,b=shape.fore;
+ const bend=Math.acos(Math.max(-1,Math.min(1,(reach.lengthSq()-a*a-b*b)/(2*a*b))));
+ let flex=Math.min(2.48,bend);
+ if(old?.pair===pair)flex=Math.min(old.flex+dt*18,Math.max(old.flex-dt*18,flex));
+ const span=Math.sqrt(a*a+b*b+2*a*b*Math.cos(flex));
+ hand.copy(arm.position).addScaledVector(axis,span);
+ weapon.position.copy(r.root.worldToLocal(r.spine.localToWorld(hand.clone())));
+ solveLimb(arm,fore,hand,a,b,tangent);
+ const wrist=arm.quaternion.clone().multiply(fore.quaternion).invert().multiply(palm);
+ if(old?.pair===pair)wrist.copy(old.wrist.rotateTowards(wrist,dt*16));
+ paw.quaternion.copy(wrist);
+ state[i?'armGuide':'shieldGuide']={pair,pole:tangent,axis,flex,wrist};
+ r.root.updateMatrixWorld(true);
+ paw.skeleton.update();
+}
+export function guideSwordArm(r,pair,dt){
+ guideArm(r,pair,dt,1);
+ if(r.shield.visible)guideArm(r,pair,dt,0);
+}
+// Keep the toe from folding up against the shin in the low poses.
+// Correct swing only, preserving the captured foot heading and support.
+export function guideAnkles(r){
+ for(const boot of r.boot){
+  const shaft=down.clone().applyQuaternion(boot.quaternion);
+  const angle=shaft.angleTo(down);
+  const limit=1.20;
+  if(angle<=limit)continue;
+  const correction=new Quaternion().setFromUnitVectors(shaft,down);
+  boot.quaternion.premultiply(new Quaternion().slerp(correction,1-limit/angle));
+  boot.updateWorldMatrix(true,true);
+ }
+}

@@ -1,0 +1,31 @@
+gpu WebGPU
+walk through and exit OK
+home [ 'tavern', 'home' ]
+bar [ 'tavern', 'bar' ]
+dice [ 'tavern', 'dice' ]
+poker [ 'tavern', 'poker' ]
+blackjack [ 'tavern', 'blackjack' ]
+piano [ 'tavern', 'piano' ]
+brawl [ 'tavern', 'brawl' ]
+touch WebGL 2
+home [ 'tavern', 'home' ]
+bar [ 'tavern', 'bar' ]
+dice [ 'tavern', 'dice' ]
+poker [ 'tavern', 'poker' ]
+blackjack [ 'tavern', 'blackjack' ]
+piano [ 'tavern', 'piano' ]
+brawl [ 'tavern', 'brawl' ]
+gl WebGL 2
+walk through and exit OK
+home [ 'tavern', 'home' ]
+bar [ 'tavern', 'bar' ]
+dice [ 'tavern', 'dice' ]
+poker [ 'tavern', 'poker' ]
+blackjack [ 'tavern', 'blackjack' ]
+piano [ 'tavern', 'piano' ]
+brawl [ 'tavern', 'brawl' ]
+check WebGPU
+pip OK
+oak OK
+bout OK
+request OK

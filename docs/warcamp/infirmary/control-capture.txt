@@ -1,0 +1,308 @@
+CAPTURE control
+WebGPU
+{ backend: 'WebGPU', quality: 'medium', resolution: [ 1152, 648 ] }
+control-front
+{
+  interval: '6.5/9.8/10.9/15.3',
+  cpu: '3.9/4.7/5.3/7.2',
+  gpuDist: '1.114/1.18/1.18/1.18',
+  heap: 447801660,
+  meshBytes: undefined,
+  frameMedian: 6.5,
+  cpuMedian: 3.9000000059604645,
+  gpuMedian: 1.1141120000000002,
+  lod: undefined,
+  gpu: 1.1261002926829273,
+  frameCalls: 400,
+  frameTris: 1556977,
+  lights: 3,
+  casters: 395,
+  materials: 74,
+  render: {
+    calls: 721,
+    frameCalls: 4,
+    drawCalls: 400,
+    triangles: 1556977,
+    points: 0,
+    lines: 0,
+    timestamp: 1.179648
+  },
+  memory: {
+    attributes: 1539,
+    attributesSize: 146544654,
+    geometries: 370,
+    indexAttributes: 84,
+    indexAttributesSize: 6276570,
+    indirectStorageAttributes: 0,
+    indirectStorageAttributesSize: 0,
+    programs: 196,
+    programsSize: 1800155,
+    readbackBuffers: 0,
+    readbackBuffersSize: 0,
+    renderTargets: 4,
+    storageAttributes: 0,
+    storageAttributesSize: 0,
+    textures: 40,
+    texturesSize: 120679486,
+    uniformBuffers: 778,
+    uniformBuffersSize: 151520,
+    total: 275452385
+  },
+  ms: 7.06049382723408,
+  boot: 8748
+}
+{
+  interval: '7.6/11.4/12.5/18',
+  cpu: '4.5/7.4/8/8.7',
+  gpuDist: '1.114/1.18/1.18/1.18',
+  heap: 451885520,
+  meshBytes: undefined,
+  frameMedian: 7.5999999940395355,
+  cpuMedian: 4.5,
+  gpuMedian: 1.114112,
+  lod: undefined,
+  gpu: 1.1045213658536588,
+  frameCalls: 400,
+  frameTris: 1557289,
+  lights: 3,
+  casters: 395,
+  materials: 74,
+  render: {
+    calls: 1141,
+    frameCalls: 4,
+    drawCalls: 400,
+    triangles: 1557289,
+    points: 0,
+    lines: 0,
+    timestamp: 1.0485760000000002
+  },
+  memory: {
+    attributes: 1539,
+    attributesSize: 146544654,
+    geometries: 370,
+    indexAttributes: 84,
+    indexAttributesSize: 6276570,
+    indirectStorageAttributes: 0,
+    indirectStorageAttributesSize: 0,
+    programs: 196,
+    programsSize: 1800155,
+    readbackBuffers: 0,
+    readbackBuffersSize: 0,
+    renderTargets: 4,
+    storageAttributes: 0,
+    storageAttributesSize: 0,
+    textures: 40,
+    texturesSize: 120679486,
+    uniformBuffers: 778,
+    uniformBuffersSize: 151520,
+    total: 275452385
+  },
+  ms: 8.425925925925926,
+  boot: 8748
+}
+control-angle
+control-inside
+Approach {
+  sage: {
+    place: 'infirmary',
+    name: 'Sage',
+    role: 'Camp medic',
+    question: 'Can I help?',
+    reply: 'There’s always room on the care team. Try the field lesson, then visit the barracks to travel with Clover.',
+    line: 'Meet your fellow medics and learn field care.'
+  },
+  dialogue: '\n' +
+    '    \n' +
+    '    The WarcampSage\n' +
+    '    \n' +
+    '    \n' +
+    '      \n' +
+    '      \n' +
+    '      \n' +
+    '    \n' +
+    '    \n' +
+    '  Close\n' +
+    '  Camp medic“Meet your fellow medics and learn field care.”Can I help?Wave goodbye\n' +
+    '    \n' +
+    '    \n' +
+    '  InfirmaryOpen now\n' +
+    '    \n' +
+    '    \n' +
+    '  Show me the wayFollow the marker'
+}
+Sage panel 
+    
+    
+      
+      
+      
+    
+    
+  
+    Golden Crown · StationInfirmary
+    
+    
+      
+      
+      
+    
+    
+  Back
+  Sage · Meet your fellow medics and learn field care.Skill trainerModules & specializationsField suppliesCraft consumables
+    
+    
+  CraftingRecipes & materialsMedic lessonFirst aidApothecaryTrade spare materials for trail tonic
+CAPTURE controlMobile
+WebGPU
+{ backend: 'WebGPU', quality: 'low', resolution: [ 844, 390 ] }
+controlMobile-front
+{
+  interval: '7.4/9.2/9.9/14',
+  cpu: '4.2/4.8/4.9/6.4',
+  gpuDist: '0.59/0.59/0.59/0.59',
+  heap: 420639637,
+  meshBytes: undefined,
+  frameMedian: 7.399999976158142,
+  cpuMedian: 4.200000017881393,
+  gpuMedian: 0.589824,
+  lod: undefined,
+  gpu: 0.5554575609756092,
+  frameCalls: 108,
+  frameTris: 474103,
+  lights: 3,
+  casters: 301,
+  materials: 66,
+  render: {
+    calls: 541,
+    frameCalls: 3,
+    drawCalls: 108,
+    triangles: 474103,
+    points: 0,
+    lines: 0,
+    timestamp: 0.589824
+  },
+  memory: {
+    attributes: 1253,
+    attributesSize: 138366832,
+    geometries: 309,
+    indexAttributes: 68,
+    indexAttributesSize: 6129198,
+    indirectStorageAttributes: 0,
+    indirectStorageAttributesSize: 0,
+    programs: 140,
+    programsSize: 1342084,
+    readbackBuffers: 0,
+    readbackBuffersSize: 0,
+    renderTargets: 3,
+    storageAttributes: 0,
+    storageAttributesSize: 0,
+    textures: 36,
+    texturesSize: 73056516,
+    uniformBuffers: 533,
+    uniformBuffersSize: 108128,
+    total: 219002758
+  },
+  ms: 7.266666666593081,
+  boot: 4516
+}
+{
+  interval: '7.9/8.9/13.9/15.3',
+  cpu: '4.3/4.6/4.6/10.2',
+  gpuDist: '0.59/0.852/0.852/0.852',
+  heap: 433900399,
+  meshBytes: undefined,
+  frameMedian: 7.899999976158142,
+  cpuMedian: 4.299999982118607,
+  gpuMedian: 0.589824,
+  lod: undefined,
+  gpu: 0.5898239999999996,
+  frameCalls: 108,
+  frameTris: 474103,
+  lights: 3,
+  casters: 342,
+  materials: 65,
+  render: {
+    calls: 856,
+    frameCalls: 3,
+    drawCalls: 108,
+    triangles: 474103,
+    points: 0,
+    lines: 0,
+    timestamp: 0.524288
+  },
+  memory: {
+    attributes: 1253,
+    attributesSize: 138366832,
+    geometries: 309,
+    indexAttributes: 68,
+    indexAttributesSize: 6129198,
+    indirectStorageAttributes: 0,
+    indirectStorageAttributesSize: 0,
+    programs: 140,
+    programsSize: 1342084,
+    readbackBuffers: 0,
+    readbackBuffersSize: 0,
+    renderTargets: 3,
+    storageAttributes: 0,
+    storageAttributesSize: 0,
+    textures: 36,
+    texturesSize: 73056516,
+    uniformBuffers: 533,
+    uniformBuffersSize: 108128,
+    total: 219002758
+  },
+  ms: 8.100000000294344,
+  boot: 4516
+}
+controlMobile-angle
+controlMobile-inside
+Approach {
+  sage: {
+    place: 'infirmary',
+    name: 'Sage',
+    role: 'Camp medic',
+    question: 'Can I help?',
+    reply: 'There’s always room on the care team. Try the field lesson, then visit the barracks to travel with Clover.',
+    line: 'Meet your fellow medics and learn field care.'
+  },
+  dialogue: '\n' +
+    '    \n' +
+    '    The WarcampSage\n' +
+    '    \n' +
+    '    \n' +
+    '      \n' +
+    '      \n' +
+    '      \n' +
+    '    \n' +
+    '    \n' +
+    '  Close\n' +
+    '  Camp medic“Meet your fellow medics and learn field care.”Can I help?Wave goodbye\n' +
+    '    \n' +
+    '    \n' +
+    '  InfirmaryOpen now\n' +
+    '    \n' +
+    '    \n' +
+    '  Show me the wayFollow the marker'
+}
+Sage panel 
+    
+    
+      
+      
+      
+    
+    
+  
+    Golden Crown · StationInfirmary
+    
+    
+      
+      
+      
+    
+    
+  Back
+  Sage · Meet your fellow medics and learn field care.Skill trainerModules & specializationsField suppliesCraft consumables
+    
+    
+  CraftingRecipes & materialsMedic lessonFirst aidApothecaryTrade spare materials for trail tonic

@@ -1,0 +1,14 @@
+[vite] connecting...
+[vite] connected.
+WebGL2   ·   26 fps   ·   Pairs at 60 / 30 / 15 Hz    0 / 0 / 50   ·   0 culled
+WebGL2   ·   15 fps   ·   Pairs at 60 / 30 / 15 Hz    5 / 14 / 22   ·   9 culled
+[vite] connecting...
+[vite] connected.
+WebGPU   ·   10 fps   ·   Pairs at 60 / 30 / 15 Hz    0 / 0 / 50   ·   0 culled
+WebGPU   ·   6 fps   ·   Pairs at 60 / 30 / 15 Hz    5 / 14 / 22   ·   9 culled
+[vite] connecting...
+[vite] connected.
+Frame 3 · Backstep · idle · idle · Plant –
+[vite] connecting...
+[vite] connected.
+Frame 3 · 30 s · Rabbit idle  · Otter · idle · Plant R

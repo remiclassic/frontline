@@ -1,0 +1,198 @@
+Port 5391 is in use, trying another one...
+CAPTURE profile
+WebGPU
+{ backend: 'WebGPU', quality: 'medium', resolution: [ 1152, 648 ] }
+profile-front
+{
+  interval: '7.5/12.2/14.5/16.7',
+  cpu: '4.8/6.5/6.9/9.9',
+  gpuDist: '1.507/1.507/1.507/1.573',
+  heap: 446966844,
+  meshBytes: 5862292,
+  frameMedian: 7.5,
+  cpuMedian: 4.800000011920929,
+  gpuMedian: 1.5073279999999998,
+  lod: [ 61236, 84696, 116160 ],
+  gpu: 1.46976468292683,
+  frameCalls: 402,
+  frameTris: 1606745,
+  lights: 3,
+  casters: 396,
+  materials: 74,
+  render: {
+    calls: 721,
+    frameCalls: 4,
+    drawCalls: 402,
+    triangles: 1606745,
+    points: 0,
+    lines: 0,
+    timestamp: 1.441792
+  },
+  memory: {
+    attributes: 1546,
+    attributesSize: 151450578,
+    geometries: 371,
+    indexAttributes: 85,
+    indexAttributesSize: 6741210,
+    indirectStorageAttributes: 0,
+    indirectStorageAttributesSize: 0,
+    programs: 197,
+    programsSize: 1830956,
+    readbackBuffers: 0,
+    readbackBuffersSize: 0,
+    renderTargets: 4,
+    storageAttributes: 0,
+    storageAttributesSize: 0,
+    textures: 40,
+    texturesSize: 120679486,
+    uniformBuffers: 781,
+    uniformBuffersSize: 152160,
+    total: 280854390
+  },
+  ms: 8.411111111258283,
+  boot: 9485
+}
+{
+  interval: '6.8/9.8/12.6/15',
+  cpu: '4.1/6.7/7.3/7.9',
+  gpuDist: '1.507/1.901/1.966/2.032',
+  heap: 458414744,
+  meshBytes: 5862292,
+  frameMedian: 6.799999982118607,
+  cpuMedian: 4.100000023841858,
+  gpuMedian: 1.5073279999999998,
+  lod: [ 61236, 84696, 116160 ],
+  gpu: 1.5712655609756097,
+  frameCalls: 405,
+  frameTris: 1610230,
+  lights: 3,
+  casters: 399,
+  materials: 75,
+  render: {
+    calls: 1141,
+    frameCalls: 4,
+    drawCalls: 405,
+    triangles: 1610230,
+    points: 0,
+    lines: 0,
+    timestamp: 1.6383999999999999
+  },
+  memory: {
+    attributes: 1570,
+    attributesSize: 151783386,
+    geometries: 377,
+    indexAttributes: 85,
+    indexAttributesSize: 6741210,
+    indirectStorageAttributes: 0,
+    indirectStorageAttributesSize: 0,
+    programs: 197,
+    programsSize: 1830956,
+    readbackBuffers: 0,
+    readbackBuffersSize: 0,
+    renderTargets: 4,
+    storageAttributes: 0,
+    storageAttributesSize: 0,
+    textures: 41,
+    texturesSize: 120712254,
+    uniformBuffers: 787,
+    uniformBuffersSize: 154720,
+    total: 281222526
+  },
+  ms: 7.576543210097301,
+  boot: 9485
+}
+profile-angle
+profile-inside
+live {
+  frame: 7.699999988079071,
+  cpu: 4.800000011920929,
+  gpu: 1.245184,
+  calls: 402,
+  triangles: 1605459
+}
+noShadow {
+  frame: 6.0999999940395355,
+  cpu: 4,
+  gpu: 1.179648,
+  calls: 401,
+  triangles: 1585029
+}
+static {
+  frame: 6.300000011920929,
+  cpu: 4.199999988079071,
+  gpu: 1.114112,
+  calls: 399,
+  triangles: 1602372
+}
+live {
+  frame: 7,
+  cpu: 4.4000000059604645,
+  gpu: 1.114112,
+  calls: 418,
+  triangles: 1606591
+}
+static {
+  frame: 7.5999999940395355,
+  cpu: 4.700000017881393,
+  gpu: 1.1141120000000002,
+  calls: 415,
+  triangles: 1603346
+}
+noShadow {
+  frame: 6.4000000059604645,
+  cpu: 4.5,
+  gpu: 1.114112,
+  calls: 414,
+  triangles: 1583014
+}
+56 frames in ms 3978
+Approach {
+  sage: {
+    place: 'infirmary',
+    name: 'Sage',
+    role: 'Camp medic',
+    question: 'Can I help?',
+    reply: 'There’s always room on the care team. Try the field lesson, then visit the barracks to travel with Clover.',
+    line: 'Meet your fellow medics and learn field care.'
+  },
+  dialogue: '\n' +
+    '    \n' +
+    '    The WarcampSage\n' +
+    '    \n' +
+    '    \n' +
+    '      \n' +
+    '      \n' +
+    '      \n' +
+    '    \n' +
+    '    \n' +
+    '  Close\n' +
+    '  Camp medic“Meet your fellow medics and learn field care.”Can I help?Wave goodbye\n' +
+    '    \n' +
+    '    \n' +
+    '  InfirmaryOpen now\n' +
+    '    \n' +
+    '    \n' +
+    '  Show me the wayFollow the marker'
+}
+Sage panel 
+    
+    
+      
+      
+      
+    
+    
+  
+    Golden Crown · StationInfirmary
+    
+    
+      
+      
+      
+    
+    
+  Back
+  Sage · Meet your fellow medics and learn field care.Skill trainerModules & specializationsField suppliesCraft consumables
+    
+    
+  CraftingRecipes & materialsMedic lessonFirst aidApothecaryTrade spare materials for trail tonic

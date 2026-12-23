@@ -1,0 +1,15 @@
+  // The covered repair bay opens north onto the vehicle apron.
+  const garage=frame(38,13,Math.PI), eaves=5.24;
+  for(const s of sides) {
+    garage.box(s*6.83,0,0,.3,eaves,10,timber,true);
+    for(let j=-2;j<=2;j++) garage.box(s*6.83,0,j*2.41,.512,5.412,.29,dark,false);
+    garage.box(s*2.799,0,4.96,.382,5.412,.381,dark,true);
+    garage.hang?.(s*4.427,5.14,4.831,1.017);
+    stores(frame(...garage.w(s*4.217,-3.671),Math.PI),pine);
+  }
+  garage.box(0,0,-4.87,13.8,eaves,.344,oak,true);
+  garage.box(0,-.17,0,14,.222,10.6,stone,false);
+  garage.box(0,4.97,4.93,14.64,.314,.613,oak,false);
+  garage.prism(0,eaves,0,14.49,2.44,11.26,slate);
+  sign(garage,'Motor Pool',0,5.33,5.782,3.32);
+  w.paths.push([38,13,7,5]);

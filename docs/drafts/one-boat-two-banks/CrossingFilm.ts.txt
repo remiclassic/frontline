@@ -1,0 +1,128 @@
+import type { Game } from '../Game';
+import { CrossingStage, type CrossingOptions, type CrossingShot, type Voice } from '../render/CrossingStage';
+import { QuayScreen } from './QuayFilm';
+
+export type { CrossingOptions };
+type Beat=[CrossingShot,number,Voice,string];
+
+/** A letter turned over becomes the charter. Even the reverse angles in
+ * the third reel read the signed service, never the highlighted option. */
+export function crossingScript({scene,route,won,cls,first,service,onTime}:CrossingOptions):Beat[]{
+  const pilot=route==='alongside',baker=first==='baker',schedule=service==='scheduled',rivet=cls==='engineer';
+  switch(scene){
+    case 'letter':return [
+      ['belfry',3.9,'','East Bridge. Six o’clock. For the first time, the crew stays.'],
+      ['pennant',4.7,'Iona',won?
+        'You beat me round the buoys, Captain. How fast can you get a baker home?':
+        'I won our race. I still couldn’t get a baker home in time for tea.'],
+      ['answer',5.4,'Captain',pilot?
+        'I took us alongside. I took us through the narrows. Give me a chart and I’ll mark the run.':
+        'One beacon for that ferry. A whole hill of them for you. Let’s get the harbour signals up.'],
+      ['volunteer',4.9,baker?'Mara':'Penn',baker?
+        'You came to my door first. I’ve kept the bakehouse landing clear for you.':
+        'You heard me out first. I’ve got the key to the infirmary landing.'],
+      ['crew',4.6,'Iona','One boat. Wages for one crew. After this run, we owe them an answer.'],
+    ];
+    case 'promise':return [
+      ['crease',4.5,'Iona','Mum folded this letter so many times, you can see daylight through it.'],
+      ['read',4.7,'Captain','“If the boat has a timetable, who waits for Penn?”'],
+      ...(baker?[
+        ['watch',5.2,'Penn','Mara put my name first. Last night I sat with a patient till the clocks struck nine.'],
+        ['heel',5.7,'Mara','And Kit read the last page on her own. I missed the first word she ever read.'],
+      ]:[
+        ['heel',5.2,'Mara','Penn put me first. Quarter past gets me to the connection. Home before Kit’s asleep.'],
+        ['watch',5.3,'Penn','I can pull a cord when I’m free. I can’t tell a patient I’ve got a boat to catch.'],
+      ]) as Beat[],
+      ['reckon',6.2,'Captain','Keep the timetable and Penn may have to walk. Wait for a call and Mara could miss her connection.'],
+      ['reverse',4.6,'Iona',rivet?
+        'All those years, Rivet. I saved you the back for your answer.':
+        'Rivet kept every letter. I saved the back of this one for your answer.'],
+    ];
+    case 'departure':return [
+      ['sign',4.7,'Captain',schedule?'Seven fifteen out. Half past back.':'Pull twice. We’ll come.'],
+      ['post',4.5,'Iona',schedule?
+        'A ticket window at East Bridge. I’ll take the first one, please.':
+        'A lantern at East Bridge. Even from the ward you’ll see us answer.'],
+      ['cast',4.1,'Captain',pilot?
+        'I’ve got the wheel. Iona, let go the stern line.':
+        'Iona, take the wheel. Watch my signal.'],
+      ['out',4.7,pilot?'Iona':'Captain',schedule?'Bakehouse first. Then Market Stairs.':'Eyes on the lamps. Two flashes together.'],
+    ];
+    case 'price':return schedule?[
+      ['stairs',3.7,'',onTime?'Works pier. The connecting boat is still tied up.':'Works pier. The last wash of the connecting boat rocks the steps.'],
+      ['ashore',5.1,'Mara',onTime?
+        'There she is! I can make it. Tonight I’ll get Kit to read that page to me.':
+        'I can still see her lights. Kit’ll have to tell me how the story ends.'],
+      ['away',5.4,'Penn','There goes the quarter past. Come on then, old chap. One more hand of cards.'],
+      ['cost',4.9,'Captain',baker?
+        'Mara gave him first place on our list. He’ll still have to walk the bridge tonight.':
+        'Penn wanted her name first. His lamp’s still burning up there.'],
+      ['search',4.6,'Iona','Captain, will you ring the bell? Mum knows the sound. I can’t see her.'],
+    ]:[
+      ['stairs',3.5,'','Works pier. Two cups sit in the light of an upstairs window.'],
+      ['ashore',4.9,'Penn','Dad’s waving his good hand. Look. He’s still got the pot on.'],
+      ['away',4.8,'Mara','That’s my connection gone. I’ll save the heel for Kit’s breakfast.'],
+      ['cost',5.1,'Captain',baker?
+        'She put Penn first. I wish she didn’t have to walk home to prove it.':
+        'He put Mara’s name above his. Tonight he gets home before she does.'],
+      ['search',4.6,'Iona','Captain, will you ring the bell? Mum knows the sound. I can’t see her.'],
+    ];
+    case 'longway':return [
+      ['peal',3.7,'','The bell carries across both banks.'],
+      ['step',4.4,'Mum','There you are. I’d know those goggles anywhere.'],
+      ['recognition',3.3,'Iona','Mum?'],
+      ['embrace',5.3,'Iona','I used to count your steps on that bridge. I’d fall asleep before you got to the door.'],
+      ['thanks',5.1,'Mum',rivet?
+        'Rivet. You brought my little girl back to me. Now she’s brought me back to you.':
+        'Tell Rivet the little owl made it across. Dry feet, all the way.'],
+      ['keep',4.7,'Captain',schedule?
+        'Your ticket’s good tomorrow too. Same time. I’ll be here.':
+        'You can call tomorrow too. Both banks. I’ll be listening.'],
+      ['paint',4.8,'',schedule?
+        'By first light the crew has painted the launch. Night Pilot · Tideclock.':
+        'By first light the crew has painted the launch. Night Pilot · Firefly.'],
+      ['ask',4.2,'Mum','Iona, love. Could we walk home the long way?'],
+      ['take',4.8,'Iona','Past the reeds? I want to show you where I learnt to swim.'],
+      ['coda',6.8,'','This time, she walks her mother home.'],
+    ];
+  }
+}
+
+// The three notes from the old quay recur at the bell. The walk home
+// answers them in reverse, with room for the last note to ring out.
+const phrases:Partial<Record<CrossingShot,number[]>>={
+  belfry:[1,4,5],crease:[5,4,2],reverse:[2,1],out:[1,2,4,5,4,7],
+  away:[5,4,1],peal:[1,4,5],embrace:[1,4,5,7,5],paint:[4,5,4,7],
+  take:[5,4,1],coda:[7,5,4,2,1,0]
+};
+
+export class CrossingFilm extends QuayScreen<CrossingShot,Voice>{
+  constructor(g:Game,host:HTMLElement,options:CrossingOptions,finish:(complete:boolean)=>void){
+    const a=g.audio;
+    super(g,host,{
+      title:{letter:'One Boat, Two Banks',promise:'The other side',departure:'The first run',
+        price:'Who waits',longway:'The long way'}[options.scene],
+      scene:options.scene,cls:options.cls,beats:crossingScript(options),stage:()=>new CrossingStage(g,options),
+      voiceIndex:{Captain:0,Iona:1,Mara:3,Penn:2,Mum:5},
+      score:shot=>['out','paint','take','coda'].includes(shot)?'atlas':'quiet',
+      cut:shot=>{
+        if(['crease','reverse','embrace','pennant'].includes(shot))a.play('cloth','sfx',.31,.78);
+        if(['belfry','peal','paint'].includes(shot))a.storyNote('chord');
+        if(shot==='watch'||shot==='post')a.storyNote('knock');
+        if(shot==='stairs'||shot==='out')a.play('carHorn','sfx',.23,.41);
+        if(['out','cast','stairs','coda'].includes(shot))a.play('whiz','amb',.16,.18);
+      },
+      sound:(shot,age,n)=>{
+        const melody=phrases[shot];
+        if(melody&&n<melody.length&&age>.24+n*(shot==='coda'?.91:.63))a.piano(melody[n++],true);
+        if(shot==='sign'&&n<6&&age>.32+n*.52)a.play('cloth','sfx',.18,1.2+.16*(n++%3));
+        if(shot==='step'&&n<5&&age>.41+n*.54)a.play('hatch','sfx',.1,.76+.16*(n++%2));
+        if(shot==='post'&&options.service==='call'&&n<2&&age>.55+n*.71){a.storyNote('knock');n++}
+        return n;
+      }
+    },finish);
+    const root=host.querySelector(`.quay-film[data-scene="${options.scene}"]`)!;
+    root.classList.add('crossing-film');
+    root.querySelectorAll<HTMLElement>('[data-quay-film]').forEach(b=>b.dataset.crossingFilm=b.dataset.quayFilm);
+  }
+}

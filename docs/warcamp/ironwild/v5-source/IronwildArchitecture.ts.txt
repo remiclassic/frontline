@@ -1,0 +1,205 @@
+import * as T from 'three/webgpu';
+import { GeoAcc, UNIT } from '../world/Geo';
+import { hash2 } from '../core/math';
+import { DistrictMesh, dressedBlockGeometry } from '../render/SceneryBatch';
+import { worldMat } from '../render/Look';
+import { vec3, texture, uv, mix, smoothstep, distance, cameraPosition, positionWorld } from 'three/tsl';
+import { streetTags } from '../render/StreetDetail';
+import { streetMotion } from '../render/Wind';
+import atlasURL from './ironwild.webp?url';
+
+let shared:T.MeshStandardNodeMaterial|undefined;
+function illustrated(){
+  if(shared)return shared;
+  const atlas=new T.TextureLoader().load(atlasURL);
+  atlas.name='Ironwild - value / roughness / metal';
+  atlas.anisotropy=4;
+  const pigment=texture(atlas,uv());
+  const near=smoothstep(14,48,distance(cameraPosition,positionWorld)).oneMinus();
+  const m=shared=worldMat.clone();
+  m.positionNode=streetMotion();
+  // Use the painted face's own UV border as a pen path. Pixel derivatives
+  // keep the nib narrow, and suppress strokes on small or edge-on faces.
+  const sheet=uv().mul(4),coord=sheet.fract().sub(.5).abs();
+  const grad=sheet.fwidth().max(.0001);
+  const span=grad.x.max(grad.y);
+  const coverage=smoothstep(.033,.118,span).oneMinus().mul(near);
+  const rim=coord.sub(.45).negate().div(grad);
+  const edge=rim.x.min(rim.y);
+  const ink=smoothstep(.24,1.55,edge).oneMinus().mul(coverage);
+  const wear=smoothstep(.1,1.31,edge).mul(smoothstep(1.4,2.53,edge).oneMinus()).mul(coverage);
+  // Split the value ramp into cool recesses and sun-worn highlights.
+  const value=pigment.r.sub(.62);
+  const bright=smoothstep(.68,.95,pigment.r);
+  const shadow=smoothstep(.18,.57,pigment.r).oneMinus();
+  const metal=smoothstep(.08,.2,pigment.b);
+  const glint=mix(vec3(.97,.55,.22),vec3(.68,.87,1.18),metal);
+  const wash=vec3(value.mul(2.95).add(1.12)).add(glint.mul(bright))
+    .add(vec3(-.09,.02,.32).mul(shadow)).max(.15);
+  const paint=(worldMat.colorNode as T.Node<'vec3'>).mul(mix(vec3(1),wash,near));
+  m.colorNode=paint.mul(ink.mul(-.79).add(1)).add(wear.mul(bright.mul(.16).add(.031))).add(glint.mul(bright.mul(near).mul(.048)));
+  m.roughnessNode=mix(worldMat.roughnessNode as T.Node<'float'>,pigment.g,.81);
+  m.metalnessNode=pigment.b;
+  return m;
+}
+
+// Normalized templates keep the same cut across a course, with independent
+// bevel depth and damaged corners. Faces split at hard normals, like GeoAcc.
+const tools=new Map<string,T.BufferGeometry>();
+export function cutBlock(seed:number,slate=false,slab=false){
+  const key=(slate?'tile':slab?'slab':'ashlar')+(seed&15);
+  const cached=tools.get(key);
+  if(cached)return cached;
+  const v:number[]=[];
+  const rand=(j:number)=>hash2(seed&15,j,728);
+  const cut=(i:number)=>(slate?.017:slab?.027:.074)+rand(i)*(slate?.087:slab?.055:.131);
+  const corners=[[-.5,-.5+cut(0)],[-.5+cut(1),-.5],[.5-cut(2),-.5],[.5,-.5+cut(3)],
+    [.5,.5-cut(4)],[.5-cut(5),.5],[-.5+cut(6),.5],[-.5,.5-cut(7)]];
+  const ring=(h:number,k:number)=>corners.map(([x,z],i)=>[x*k,h+(rand(i+13)-.5)*(slate?.074:h===.5?0:.039),z*k]);
+  const bottom=ring(-.5,.946),body=ring(slate?.5:.287,1),top=slate?body:ring(.5,slab?.929:.814);
+  if(!slate){
+    const corner=4+(seed&3);
+    for(let j=0;j<8;j++){
+      top[j][0]*=slab?.982+rand(j+40)*.018:.9+rand(j+40)*.16;
+      body[j][1]-=j===corner?.21:rand(j+24)*.069;
+      body[j][2]*=slab?.979+rand(j+32)*.021:.922+rand(j+32)*.078;
+    }
+    top[corner][2]*=slab?.894:.72;
+  }
+  for(let i=0;i<8;i++){
+    const j=(i+1)%8;
+    for(const [a,b] of slate?[[bottom,top]]:[[bottom,body],[body,top]])
+      v.push(...a[i],...b[i],...a[j],...a[j],...b[i],...b[j]);
+    if(i>0&&i<7){
+      v.push(...top[0],...top[j],...top[i]);
+      // Both variants sit on a solid backing or a mortar bed.
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(v,3));
+  g.computeVertexNormals();
+  tools.set(key,g);
+  return g;
+}
+
+export const finish={timber:0,end:1,planks:2,iron:3,brass:4,steel:5,stone:6,slate:7,plaster:8,leather:9,cloth:10,roof:11,plain:12};
+type Paint=number|T.Color;
+
+// Keep the existing world shader, lighting field, grading and ink pass.
+// Density tiers are cumulative index ranges, in the same units as adjustDetail.
+export class Architecture extends GeoAcc{
+  private tex:number[]=[];
+  private bands:number[][]=[[],[],[]];
+  private cursor=0;
+  private gaps(){
+    // Embroidery and weapon models write straight into the accumulator.
+    while(this.cursor<this.vertexCount){
+      this.bands[1].push(this.cursor++);
+      this.tex.push(.125,.125);
+    }
+  }
+  // Project through every embroidered layer so the same pleat crosses the crest.
+  banner(start:number,x:number,y:number,s:number){
+    this.gaps();
+    for(let i=start;i<this.cursor;i+=3){
+      if([i,i+1,i+2].some(j=>this.pos[j*3+1]>y-.012*s))continue;
+      for(let j=i;j<i+3;j++){
+        this.tex[2*j]=(1.5+.84*(this.pos[j*3]-x)/s)/4;
+        this.tex[2*j+1]=(.95-.64*(y-this.pos[j*3+1])/s)/4;
+      }
+    }
+  }
+  part(geo:T.BufferGeometry,x:number,y:number,z:number,l:number,h:number,d:number,c:Paint,
+       rx:number,rz:number,style:number,level?:number){
+    this.gaps();
+    const dims=[l,h,d],wide=Math.max(...dims),thin=Math.min(...dims);
+    const breadth=l+h+d-wide-thin;
+    const band=level??(wide<.47||breadth<.097?2:wide<1.68||breadth<.235?1:0);
+    const shape=geo===UNIT.box && thin>.115 && breadth>.203 && wide>.41 && (z>-.95||wide>1.55) && style!==finish.roof && style!==finish.plain
+      ?dressedBlockGeometry:geo;
+    super.prim(shape,x,y,z,l,h,d,c,rx,0,rz,.18);
+    const pos=shape.attributes.position,n=shape.attributes.normal;
+    const major=dims.indexOf(wide);
+    const seed=hash2(Math.round(71*x+33*z),Math.round(y*53),149);
+    for(let i=0;i<pos.count;i++){
+      const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i)),nz=Math.abs(n.getZ(i));
+      const axis=nx>ny&&nx>nz?0:ny>nz?1:2;
+      let u=(axis+1)%3,v=(axis+2)%3;
+      if(dims[v]>dims[u])[u,v]=[v,u];
+      const cell=style===finish.timber ? (axis===major?finish.end:seed>.53?14:style)
+        :style===finish.stone&&seed>.47?15:style;
+      const pu=pos.getComponent(i,u),pv=pos.getComponent(i,v);
+      const row=Math.floor(cell/4);
+      this.tex.push((cell%4+.5+pu*.923*(seed<.5?-1:1))/4,1-(row+.5+pv*.923)/4);
+      const edge=Math.max(nx,ny,nz)<.998;
+      const wood=style===finish.timber||style===finish.planks;
+      const k=style===finish.plain?1:(.88+seed*.25)*(edge?1.62:1);
+      // Split the local color ramps into a warm sun side and cool ink side.
+      const light=pos.getY(i)+.5;
+      if(wood){
+        this.col[3*this.cursor]*=.94+.3*light;
+        this.col[3*this.cursor+1]*=1.06+.35*light;
+        this.col[3*this.cursor+2]*=1.32-.25*light;
+      }
+      for(let j=0;j<3;j++)this.col[3*this.cursor+j]*=k;
+      this.bands[band].push(this.cursor++);
+    }
+  }
+  // Bake near-field shade in shop coordinates, before rotation. Leave glass
+  // and coals alone so their emissive thresholds survive the color pass.
+  occlude(){
+    const fall=(d:number,r:number)=>Math.max(0,1-Math.abs(d)/r);
+    for(let i=0;i<this.pos.length;i+=3){
+      if(this.col[i]>1.24)continue;
+      const x=Math.abs(this.pos[i]),y=this.pos[i+1],z=this.pos[i+2];
+      const floor=fall(y,.51),sides=fall(x-4.62,.63),rear=fall(z+9.12,.68);
+      const overhead=fall(y-3.58,.68)*Math.min(1,Math.max(0,1-z));
+      const joint=fall(x-2.71,.41)*fall(z,.65)*fall(y-3.26,.48);
+      const sill=fall(y-4.99,.21)*fall(x-1.77,.5)*fall(z-.51,.24);
+      const k=(1-floor*(.22+.18*Math.max(sides,rear)))*(1-.34*overhead)*
+        (1-.25*joint)*(1-.16*rear)*(1-.32*sill)*(1-.25*sides*rear);
+      this.col[i]*=k;this.col[i+1]*=k;this.col[i+2]*=k;
+    }
+  }
+  mesh(){
+    this.gaps();
+    // Adjacent triangles of a quad can share corners. Keep hard normal,
+    // pigment, embroidery and UV seams split. Compact in a single forward pass.
+    const g=new T.BufferGeometry(),tags=streetTags.get(this);
+    const ids=new Uint32Array(this.vertexCount);
+    const motion:number[]=[],p:number[]=[],n:number[]=[],c:number[]=[],uv16:number[]=[];
+    const equal=(a:number[],i:number,j:number)=>a[i]===a[j]&&a[i+1]===a[j+1]&&a[i+2]===a[j+2];
+    for(let i=0;i<this.vertexCount;i++){
+      let same=-1;
+      for(let j=i-1;j>=Math.max(0,i-6);j--){
+        if(equal(this.pos,i*3,j*3)&&equal(this.nor,i*3,j*3)&&equal(this.col,i*3,j*3)&&
+           this.tex[2*i]===this.tex[2*j]&&this.tex[2*i+1]===this.tex[2*j+1]&&tags?.[i]===tags?.[j]){
+          same=j;break;
+        }
+      }
+      if(same>=0){ids[i]=ids[same];continue;}
+      ids[i]=motion.length;
+      motion.push(tags?.[i]??0);
+      uv16.push(Math.round(this.tex[i*2]*65535),Math.round(this.tex[i*2+1]*65535));
+      for(let j=3*i;j<3*i+3;j++){p.push(this.pos[j]);n.push(this.nor[j]);c.push(this.col[j]);}
+    }
+    g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    g.setAttribute('normal',new T.Float32BufferAttribute(n,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(c,3));
+    g.setAttribute('uv',new T.Uint16BufferAttribute(uv16,2,true));
+    g.setAttribute('streetDetail',new T.Float32BufferAttribute(motion,1));
+    const index=motion.length>65535?new Uint32Array(ids.length):new Uint16Array(ids.length);
+    let count=0;
+    g.userData.ranges=this.bands.map(indices=>{
+      for(const i of indices)index[count++]=ids[i];
+      return count;
+    });
+    g.setIndex(new T.BufferAttribute(index,1));
+    g.computeBoundingBox();g.computeBoundingSphere();
+    const material=illustrated();
+    const mesh=new DistrictMesh(g,material);
+    mesh.name='Ironwild Architecture';
+    mesh.castShadow=mesh.receiveShadow=true;
+    return mesh;
+  }
+}

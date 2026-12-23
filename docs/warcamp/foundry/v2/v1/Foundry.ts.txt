@@ -1,0 +1,250 @@
+import * as T from 'three/webgpu';
+import {UNIT} from '../world/Geo';
+import {MAT_METAL,MAT_WOOD} from '../world/Colliders';
+import {lantern} from '../world/CampDetails';
+import {transformSince} from '../render/creatures/Sculpt';
+import type {Workshop,Inscribe} from './Settlement';
+import {site} from './Places';
+import {Architecture,finish} from './IronwildArchitecture';
+import {ironwildPalette} from './IronwildKit';
+import {machineShop} from './IronwildMechanics';
+import {lodgeArt} from './LodgeArt';
+import {furnishings} from './IronwildProps';
+import {machineryV1} from './IronwildMachinery';
+import {tenon,ferrule,shingle} from './IronwildArtisan';
+import {pennon} from './IronwildCloth';
+import {turned} from './Heroic';
+
+// Keep the west footpath to the river and the driving course at x=47 clear.
+export const BAY = { x:36.2, z:-24.5, floor:.34, rail:8.13 };
+export const TRACK = { x:43.35, z:BAY.z, floor:.16, travel:3.2 };
+const {oak,heart,iron,ink,steel,brass,gold,red}=ironwildPalette;
+const sides=[-1,1],pi=Math.PI,teal=0x276073,copper=0xb65c36;
+const amber=new T.Color(2.1,.67,.092);
+
+export function foundry(w:Workshop,sign:Inscribe){
+  const {x,z}=BAY,f=w.frame(x,z,0),y=f.y0,g=w.frame(TRACK.x,TRACK.z,0),lane=TRACK.x-x;
+  const a=w.miniature?w.acc(x,z):new Architecture(),start=a.vertexCount;
+  const kit=machineryV1(a),{b,disc,rod,stone,gear,race,ram}=kit;
+  w.paths.push([39.5,-24,7.2,8]);
+  // Original proxies and sign anchors remain independent of the castings.
+  w.col.addBox(x,z,3.6,3.12,0,y,y+7.65,MAT_METAL);
+  f.box(0,0,-3.33,7.61,8.63,.3,heart,true,MAT_WOOD);
+  f.cyl(-2.52,0,-3.88,.57,10.68,iron,true);
+  w.world.smokers.push({x:x-2.52,y:y+10.74,z:z-3.88,kind:'chimney'});
+  for(const s of sides)for(const v of [-3.25,3.06])f.box(s*3.62,0,v,.41,8.93,.51,heart,true,MAT_WOOD);
+  f.box(-2.23,.01,4,1.44,.92,.64,heart,true,MAT_WOOD);
+  w.col.addBox(TRACK.x,TRACK.z,2.94,6.34,0,y,y+5.79,MAT_METAL);
+  sign(f,site('mechs').name,0,8.78,4.43,4.93);
+  sign(f,'Assembly',0,.535,3.4,1.84);
+  sign(g,'Stride trials',0,.56,6.41,2.62);
+
+  // Continuous cores support the shorter detail ranges.
+  b(0,-.078,0,7.6,.39,6.66,0x766970,0,UNIT.box,0,finish.stone);
+  b(0,.205,0,5.74,.177,5.74,ink,0,UNIT.cyl16,0,finish.iron);
+  b(lane,-.064,0,5.9,.328,12.8,iron);
+  b(0,4.34,-3.14,7.45,8.62,.14,0x654036);
+  b(0,8.48,3.23,7.87,.86,.83,heart);
+  b(0,8.78,4,5.72,1.37,.68,heart);
+  b(0,8.08,0,7.72,.47,.51,iron);
+  b(0,8.61,0,8.32,.27,8.1,heart);
+  for(const s of sides){
+    const u=3.62*s;
+    for(const v of [-3.25,3.06]){
+      b(u,4.49,v,.77,8.92,.88,0x75432e,0,tenon());
+      stone(u,.48,v,1.04,1.29,1.1,s+(v>0?5:2));
+      rod(u,6.24,u*.48,8.43,v,.47,oak);
+    }
+    b(u,8.24,0,.8,.68,8.1,heart);
+    b(u,.4,0,.45,.81,6.24,iron);
+    b(2.13*s,9.7,0,4.86,.32,8.32,teal,-s*.448,UNIT.box,0,finish.roof);
+    for(const v of [-4.12,4.12])rod(0,10.72,s*4.43,8.59,v,.44,oak);
+    b(lane+2.79*s,.11,0,.318,.44,12.8,ink);
+    b(lane+2.79*s,.65,0,.193,.18,12.62,oak);
+    // Keep the separately batched lanterns supported at skyline range.
+    for(const t of sides){
+      b(lane+s*2.79,.403,t*6.219,.31,.86,.343,oak,0,tenon());
+      b(lane+s*2.79,1.548,t*6.219,.212,1.524,.24,iron,0,tenon());
+    }
+  }
+  const skyline=a.vertexCount-start;
+  if(a instanceof Architecture)a.tierSince(start,0);
+
+  // Apron blocks, layered slew bearing and replaceable radial shoes.
+  for(let i=-3;i<=3;i++)stone(i*1.07,-.057,3.14,1.065,.39,.46,i+9);
+  for(const [d,h,c] of [[5.71,.169,brass],[5.62,.235,iron],[4.86,.292,brass],[1.58,.315,iron]])
+    b(0,h,0,d,.047,d,c,0,UNIT.cyl16,0,finish.iron,0);
+  race(2.45,2.87,24,.282,.108,[iron,0x565261,0x47404b],0);
+  race(.81,2.37,12,.313,.054,[0x706773,0x625d68,0x736972],0);
+  race(.55,.8,12,.315,.05,[brass,iron]);
+  for(let i=0;i<24;i++){
+    const k=a.vertexCount;
+    b(0,.339,2.66,.112,.029,.112,i%3?steel:ink,0,UNIT.cyl,0,finish.steel,2);
+    if(i%3===0){
+      b(0,.301,2.64,.29,.08,.46,brass,0,ferrule(),0,finish.brass,1);
+      b(0,.341,2.22,.074,.007,.25,gold);
+    }
+    transformSince(a,k,new T.Matrix4().makeRotationY(i*pi/12));
+  }
+
+  // Spandrels, rail stops, roof courses and folded camp standards.
+  for(const h of [8.4,9,10.35,10.62])b(-2.52,h,-3.88,1.33,.18,1.33,brass,0,UNIT.cyl);
+  for(const s of sides){
+    const u=s*3.62;
+    for(const v of [-3.25,3.06]){
+      for(const h of [1.13,2.84,6.35,8.04]){
+        b(u,h,v,.897,.45,.983,iron,0,ferrule());
+        b(u,h-.142,v,.912,.064,1,brass);
+        for(const t of sides)disc(u+t*.22,h+.043,v+.497,.127,.102,gold);
+      }
+      rod(u,6.31,u*.48,8.49,v+.22,.13,brass);
+    }
+    for(let i=0;i<6;i++)rod(0,10.52,s*4.32,8.44,-3.7+1.46*i,.245,heart);
+    for(let i=0;i<6;i++)for(let j=0;j<10;j++){
+      const d=.384+i*.767;
+      b(s*d,10.939-d*.481+.018*Math.sin(j*3+i),(j-4.5)*.835+(i%2)*.166,
+        1.09,.245,.896,[teal,0x30506a,0x327284,0x27485e][(i*3+j*7)%4],-s*.504,
+        shingle((j+i)%2,s),0,finish.roof,1);
+    }
+    for(const d of [3.27,4.27]){
+      b(d*s,10.72-d*.481,4.12,.52,.592,.595,brass,-s*.448,ferrule());
+      disc(d*s,10.72-d*.481,4.43,.167,.118,gold);
+    }
+    b(s*2.64,8.78,4.34,.32,1.43,.26,iron,0,ferrule());
+    for(const h of [8.31,9.25])disc(s*2.64,h,4.485,.197,.122,gold);
+    b(u,1.28,0,.25,.29,6.21,oak);
+    for(let i=-3;i<=3;i++)b(u,.93,i*.914,.29,.66,.21,iron);
+    pennon(a,kit,u,6.61,3.67,1.29);
+    f.hang?.(u*.813,8.42,3.03,1.95);
+    f.hang?.(u*.814,5.44,-2,1.28);
+    b(s*3.26,8.16,0,.32,.53,.83,brass,0,ferrule());
+    b(s*2.32,.68,3.34,2.58,.16,.16,oak);
+    b(s*2.32,.252,3.34,2.58,.13,.13,heart);
+    b(s*1.03,.425,3.34,.211,.85,.213,iron,0,tenon());
+    b(s*1.03,.811,3.34,.237,.091,.24,brass);
+  }
+  for(let j=-4;j<=4;j++)b(0,10.99,j*.956,.57,.47,1.08,j%4?iron:brass,0,shingle(3));
+  gear(0,9.96,4.34,.697,12);
+  b(0,BAY.rail,0,7.91,.098,.56,brass);
+
+  // Twin reduction drives share a bearing wall above the vent.
+  for(let j=-8;j<=8;j++)b(j*.41,4.34,-3.055,.392,8.5,.091,j%3?oak:heart);
+  for(const h of [2.31,5.78,7.61])b(0,h,-2.925,7.21,.4,.245,iron);
+  b(0,1.23,-2.89,4.21,2.06,.53,iron,0,ferrule());
+  b(0,1.24,-2.622,3.66,1.43,.105,ink);
+  b(0,1.209,-2.558,3.34,1.047,.048,amber,0,UNIT.box,0,finish.plain,0);
+  for(let j=-7;j<=7;j++)b(j*.23,1.21,-2.508,.093,1.17,.141,iron,0,UNIT.box,0,finish.iron,0);
+  for(const s of sides){
+    b(1.923*s,1.21,-2.63,.297,1.743,.246,brass,0,ferrule());
+    for(const h of [.549,1.875])disc(1.92*s,h,-2.494,.14,.109,steel);
+    const u=s*2.16;
+    b(u,5.78,-2.91,2.49,2.58,.26,ink,0,ferrule());
+    ram(2.69*s,.21,-2.681,4.6);
+    b(1.53*s,3.17,-2.879,1.6,1.28,.368,iron,0,ferrule());
+    gear(u,5.78,-2.56,1.08,16,s>0?0:pi/16);
+    gear(.54*s,5.78,-2.56,.54,8,s>0?pi/8:0);
+    rod(u,5.78,2.69*s,4.66,-2.318,.129,steel);
+    disc(2.69*s,4.66,-2.389,.264,.494,brass);
+    for(const h of [2.918,3.164,3.41])b(s*1.53,h,-2.675,1.13,.102,.1,ink);
+    b(s*.54,4,-2.88,.217,3.52,.217,copper,0,UNIT.cyl,0,finish.copper);
+    for(const h of [2.64,3.94,4.87])b(s*.54,h,-2.88,.319,.136,.319,brass,0,UNIT.cyl);
+  }
+
+  // Treadle chest and angled instrument bank.
+  const desk=-2.23;
+  b(desk,.55,4,1.59,1.02,.76,oak,0,tenon());
+  b(desk,1.046,4,1.76,.18,.883,brass,0,ferrule());
+  for(const s of sides){
+    b(desk+s*.702,.53,4,.157,1.08,.829,iron,0,ferrule());
+    for(const h of [.18,.88])disc(desk+s*.702,h,4.426,.088,.06,gold);
+  }
+  for(const h of [.33,.712]){
+    b(desk,h,4.39,1.12,.35,.091,heart);
+    b(desk,h,4.454,.41,.062,.083,brass);
+  }
+  b(desk+.13,1.303,3.759,1.274,.504,.307,iron,0,ferrule(),-.21);
+  for(let j=-1;j<=1;j++){
+    const u=desk+.13+.389*j;
+    disc(u,1.334,3.928,.332,.122,brass);
+    disc(u,1.334,3.998,.253,.04,0xffda92);
+    rod(u,1.32,u+.066*j,1.416,4.023,.029,ink);
+    b(u,1.126,4.204,.207,.081,.406,ink);
+    b(u,1.26,4.216,.051,.251,.053,steel,0,UNIT.cyl,.42*j);
+    b(u,1.395,4.216+.052*j,.116,.139,.114,j?red:gold,0,tenon(),.42*j);
+    b(u+.135,1.154,4.31,.065,.06,.065,amber,0,UNIT.ico);
+  }
+  lantern(f,-2.869,1.141,3.978,.93);
+
+  // Pin the service drawing to the left pier. Stock stays inside the
+  // existing blocked footprint, clear of the operator and the western path.
+  const details=a.vertexCount;
+  machineShop(lodgeArt(a)).drawing(-3.62,2.014,3.603,-.096,true);
+  furnishings(a,kit).crate(-3.24,.12,2.233);
+  turned(a,'z',-3.239,1.049,2.207,[[-.43,.14],[-.357,.19],[-.27,.107],[.29,.107],[.363,.17],[.427,.14]],8,steel);
+  for(const v of [1.96,2.427])b(-3.24,.972,v,.52,.14,.102,brass);
+  if(a instanceof Architecture)a.tierSince(details,2);
+  // Shallow flush apron stones, staggered at the open end of the test lane.
+  for(let row=0;row<4;row++)for(let i=-3;i<4;i++){
+    if(row===3&&Math.abs(i)===3)continue;
+    stone(i*1.113+(row%2)*.274,-.066,3.763+row*.824,1.099,.166,.81,21+i+row*7);
+  }
+  for(let j=-2;j<=2;j++)stone(lane+j*1.138,-.061,6.806,1.119,.16,.778,61+j);
+
+  // Parked service tackle on the rear beam, beyond the shoulder travel.
+  const tackle=a.vertexCount;
+  b(-3.01,7.426,-1.38,.468,.496,.441,iron,0,ferrule());
+  b(-3.01,7.76,-1.38,.23,1.55,.211,oak);
+  disc(-3.01,7.416,-1.117,.418,.164,brass);
+  disc(-3.01,7.416,-1.014,.174,.091,steel);
+  for(const t of sides)for(let j=0;j<10;j++){
+    const u=-3.01+t*.163,h=7.224-.129*j;
+    b(u,h,-1.33,j%2?.046:.107,.174,j%2?.117:.046,j%2?iron:steel,0,ferrule());
+  }
+  b(-3.01,6.003,-1.33,.453,.29,.26,brass,0,ferrule());
+  for(let i=0;i<8;i++){
+    const r=i*pi/5;
+    rod(-3.01-.214*Math.sin(r),5.648+.214*Math.cos(r),
+      -3.01-.214*Math.sin(r+pi/5),5.648+.214*Math.cos(r+pi/5),-1.33,.124-.006*i,steel);
+  }
+
+  if(a instanceof Architecture)a.tierSince(tackle,1);
+  transformSince(a,tackle,new T.Matrix4().makeTranslation(0,0,-.61));
+
+  // Thirteen pressure plates. Leave the live light strips above their sockets.
+  for(let i=-6;i<=6;i++){
+    const v=i*.96;
+    b(lane,.127,v,5.38,.066,.937,i%2?0x645d68:0x736d78,0,ferrule(),0,finish.steel,0);
+    for(const s of sides){
+      b(lane+s*1.8,.16,v,.55,.016,.08,0xffdb8f,0,UNIT.box,0,finish.brass,1);
+      b(lane+s*2.25,.164,v,.246,.017,.581,ink,0,UNIT.box,0,finish.iron,1);
+      for(const t of sides)b(lane+s*2.521,.164,v+t*.321,.092,.023,.092,steel,0,UNIT.cyl6);
+    }
+  }
+  for(const s of sides){
+    b(lane+s*1.29,.164,0,.075,.018,12.39,gold,0,UNIT.box,0,finish.brass,0);
+    b(lane,.57,s*6.26,5.55,.161,.162,heart);
+    b(lane,.135,s*6.312,5.61,.095,.174,brass,0,UNIT.box,0,finish.brass,1);
+    const u=2.79*s;
+    for(let j=-3;j<=3;j++){
+      const v=j*2.073,corner=Math.abs(j)===3;
+      if(!corner)b(lane+u,.403,v,.31,.86,.343,oak,0,tenon(),0,finish.timber,0);
+      for(const h of [.226,.743])b(lane+u,h,v,.32,.191,.394,corner?brass:iron,0,ferrule());
+      if(!corner)continue;
+      b(lane+u-s*.21,2.15,v,.762,.157,.181,oak);
+      turned(a,'y',lane+u-s*.432,1.56,v,[[0,.228],[.08,.236],[.21,.15],[.39,.083],[.59,.073]],10,brass);
+      b(lane+u,2.26,v,.418,.179,.423,brass,0,ferrule());
+      lantern(g,u,2.33,v,1.04);
+    }
+  }
+  if(a instanceof Architecture)a.occlude('foundry');
+  transformSince(a,start,new T.Matrix4().makeTranslation(x,y,z));
+  if(a instanceof Architecture){
+    const mesh=a.mesh();
+    mesh.name='Ironwild Foundry';
+    mesh.geometry.userData.skyline=skyline;
+    // Keep instrument needles and rivets for the walk-up view on low quality.
+    mesh.geometry.userData.lowDetailScale=.27;
+    w.world.scenery.add(mesh);
+    if('districts' in w.world&&Array.isArray(w.world.districts))w.world.districts.push(mesh.geometry);
+  }
+}

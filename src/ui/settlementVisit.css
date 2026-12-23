@@ -1,0 +1,36 @@
+#settlementVisit {
+  position:fixed;inset:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  display:flex;flex-direction:column;align-items:center;pointer-events:none;color:var(--royal-text);
+  font:15px/1.4 var(--font);
+}
+#settlementVisit :is(header,footer) {
+  display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+}
+#settlementVisit :is(header>div,aside,footer small) {
+  border:1px solid var(--royal-rule);border-radius:8px;padding:8px 15px;
+  background:var(--royal-panel);box-shadow:var(--royal-rim);
+}
+#settlementVisit b {color:var(--royal-gold);font:700 19px var(--royal-heading);display:block}
+#settlementVisit aside {margin-top:8px;max-width:min(540px,95vw);text-align:center}
+#settlementVisit aside span {font-weight:600;color:#ffd98e}
+#settlementVisit aside p:not(:empty) {margin-top:5px}
+#settlementVisit footer {margin-top:auto}
+#settlementVisit button {
+  pointer-events:auto;border:1px solid var(--royal-rule);background:var(--royal-tile);color:var(--royal-text);min-height:44px;
+  font-weight:600;font-size:14px;border-radius:6px;padding:6px 12px;
+}
+#settlementVisit button:hover:enabled {border-color:var(--royal-gold);background:var(--royal-active)}
+#settlementVisit button:disabled {color:#b5b8ae}
+.visitStick {
+  pointer-events:auto;touch-action:none;position:absolute;left:14px;bottom:8px;border-radius:50%;
+  width:100px;height:100px;background:#19281968;border:1px solid #ffe4afa1;display:grid;place-items:center;
+}
+.visitStick i {width:42px;height:42px;border-radius:50%;background:#ffdf9ea3;display:block}
+#settlementVisit footer:has(.visitStick) {align-self:flex-end;max-width:calc(100% - 125px);justify-content:flex-end}
+@media(max-height:480px),(max-width:500px){
+  #settlementVisit {font-size:12px;inset:9px}
+  #settlementVisit b {font-size:15px}
+  #settlementVisit :is(header>div,aside,footer small) {padding:5px 9px}
+  #settlementVisit :is(header,footer) {gap:5px}
+  #settlementVisit button {padding:5px 7px;font-size:12px}
+}

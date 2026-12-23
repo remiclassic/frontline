@@ -1,0 +1,237 @@
+import * as THREE from 'three/webgpu';
+import { BEASTS, type BeastId } from '../core/Hunts';
+import { loft, ring, transformSince, type V3 } from '../render/creatures/Sculpt';
+import { type Frame } from '../world/CampDetails';
+import { MAT_WOOD } from '../world/Colliders';
+import { UNIT, GeoAcc } from '../world/Geo';
+import { site } from './Places';
+import type { Inscribe, Workshop } from './Settlement';
+
+import {pennon} from './IronwildCloth';
+import {lodgeArt} from './LodgeArt';
+import {fittings} from './LodgeFittings';
+import {Architecture,finish} from './IronwildArchitecture';
+import {ironwildPalette} from './IronwildKit';
+const {heart,brass,iron}=ironwildPalette;
+const oak=0x934d2a, umber=0x49251c, gold=0xffbc4c, cream=0xffedbb, green=0x164436;
+const sides=[-1,1];
+const exhibits=[
+  {id:'thornback',u:-1.81},
+  {id:'frostfang',u:0},
+  {id:'stonemaw',u:1.81},
+] as const;
+const shelf=-6.38;
+
+/** The guild seal faces the west lane. The long centre aisle leads from
+ * the Warden's post to the three specimen stands at the rear. */
+export function huntingLodge(w:Workshop,f:Frame,sign:Inscribe) {
+  const p=site('lodge');
+  const solid=(x:number,z:number,l:number,d:number,h:number,y=0)=>
+    w.col.addBox(...f.w(x,z),l/2,d/2,p.yaw,f.y0+y,f.y0+h,MAT_WOOD);
+  w.paths.push([...f.w(0,-5.29),4.54,3.46]);
+  solid(0,-9.29,6.33,.26,4.14);
+  solid(0,-5.29,7.86,9.856,7.29,4.13);
+  for(const s of sides){
+    solid(3.15*s,-5.29,.27,8,4.14);
+    solid(3.11*s,-.988,.651,.686,4.14);
+  }
+  solid(-2.36,-3.78,.97,2.4,.934,.064);
+  solid(2.57,-4.077,.874,3.164,.688);
+  solid(-4.39,-1.36,2.064,.309,2.126);
+  solid(-4.139,-2.959,1.364,1.762,.893);
+  for(const {u} of exhibits)solid(u,shelf,1.21,.91,1.14,.07);
+  if(!GeoAcc.geometryEnabled)return;
+  const a=w.miniature?w.acc(p.x,p.z):new Architecture(),start=a.vertexCount;
+  const art=lodgeArt(a),{shell,roof,seal,pennant,turn,bar,b,casement,stone,line,pin,lamp,tier}=art;
+  const props=fittings(art);
+  shell();
+  tier(start,0);
+  const skyline=a.vertexCount-start;
+  let n=a.vertexCount;
+  seal();
+  for(const s of sides){
+    b(s*3.121,2.19,-.909,.506,4.109,.68,oak);
+    for(let j=0;j<2;j++)stone(s*3.121,.213+j*.388,-.909,.864-j*.087,.429,.862-j*.081,j+2);
+    bar(s*3.121,.863,-.909,.664,.187,.771,brass);
+    bar(s*3.121,3.816,-.909,.681,.294,.792,brass);
+    for(const y of [.863,3.816])pin(s*3.121,y,-.503,.119);
+    // Raked braces spring from the column shoulders and flatten at the header.
+    line(3.09*s,2.724,2.716*s,3.276,-.833,.264,heart);
+    line(2.716*s,3.276,2.151*s,3.728,-.833,.273,heart);
+    line(2.151*s,3.728,1.568*s,3.877,-.833,.236,heart);
+    line(2.448*s,4.213,.144*s,6.732,-.327,.222,oak);
+    line(2.916*s,4.053,0,7.187,-.306,.194,heart);
+    bar(s*3.153,3.987,-5.168,.445,.458,8.857,heart);
+    bar(s*3.153,.47,-5.168,.416,.638,8.773,heart);
+    for(let j=0;j<5;j++)bar(s*3.153,2.079,-1.337-j*1.99,.499,4.143,.252,heart);
+  }
+  bar(0,4.233,-.031,4.807,.981,.419,heart);
+  bar(0,6.012,-.128,.331,2.544,.309,oak);
+  tier(n,0);
+  sign(f,p.name,0,4.212,.239,4.397);
+  roof();
+  n=a.vertexCount;
+  for(const s of sides){
+    bar(0,4.224+s*.486,.229,4.759,.117,.227,oak);
+    bar(s*2.309,4.224,.234,.154,.927,.205,brass);
+    for(const y of [3.877,4.576])pin(s*2.307,y,.379);
+    pennant(s*3.122);
+    for(let j=0;j<4;j++){
+      const z=-2.306-j*1.992;
+      b(s*3.319,2.26,z,.08,1.49,1.22,new THREE.Color(1.32,.649,.163));
+      for(const k of sides)stone(s*3.169,.35,z+k*.492,.443,.686,.991,j*3+k);
+    }
+    for(const y of [1.187,3.25])bar(3.069*s,y,-5.227,.503,.218,8.016,oak);
+    for(const z of [-1.617,-4.857,-8.76]){
+      line(s*3.104,3.846,0,7.157,z,.239,heart);
+      line(s*3.096,2.83,s*2.014,4.058,z,.189,oak);
+    }
+    for(const x of [.134,1.031,1.824,2.604])bar(x*s,2.512,-9.476,.18,4.951-x*.491,.194,heart);
+    bar(s*3.115,2.139,-9.298,.419,4.269,.455,oak);
+    for(const z of [-1.582,-5.265,-8.694]){
+      if(s===1)bar(0,4.025,z,6.296,.231,.284,heart);
+      bar(s*2.187,3.716,z,.059,.697,.061,iron);
+      lamp(s*2.187,3.159,z,.826);
+    }
+  }
+  lamp(0,3.444,-.413,.821);
+  for(const x of [-2.187,2.187])f.hang?.(x,4,-4.89,1.2);
+  for(const z of [-1.582,-5.265,-8.694])bar(0,4.17,z,6.46,.159,.407,oak);
+  for(let j=0;j<21;j++)bar(0,.03,-.923-j*.408,6.292,.061,.406,j%2?oak:0x98603d,0,finish.planks);
+  bar(0,.073,-3.396,2.593,.023,5.39,0x287051,0,finish.cloth);
+  for(const s of sides){
+    for(const x of [1.177,1.266])bar(s*x,.089,-3.396,x>1.2?.046:.022,.009,5.379,gold);
+    for(const z of [-.783,-5.863])bar(s*.592,.093,z,1.196,.008,.033,gold);
+    for(let j=0;j<3;j++)stone(s*(.48+j*.946),-.046,-.482,.948,.171,.436,j);
+    // Keep the central rear-wall slot free for the player's Frontier crest.
+    bar(s*2.527,2.125,-9.088,.254,4.211,.224,heart);
+    line(s*2.473,3.341,s*1.729,4.178,-9.061,.167,oak);
+  }
+  for(const {u,id} of exhibits){
+    bar(u,.634,shelf,1.18,1.093,.929,umber);
+    bar(u,.642,shelf+.463,1.054,.863,.049,green);
+    for(const y of [.193,1.141]){
+      bar(u,y,shelf,1.348,.181,1.039,oak);
+      bar(u,y+.086,shelf,1.349,.038,1.046,brass);
+      for(const s of sides)pin(u+s*.558,y,shelf+.544);
+    }
+    for(const s of sides)bar(u+s*.568,.653,shelf+.448,.086,.778,.129,brass);
+    b(u,1.281,shelf,1.038,.111,.832,green,0,UNIT.cyl);
+    b(u,1.324,shelf,.91,.029,.759,new THREE.Color(1.68,.638,.096),0,UNIT.cyl);
+    sign(f,BEASTS[id].name,u,.76,shelf+.51,.99);
+  }
+  for(const z of [-1.389,-4.959]){
+    for(const s of sides){
+      b(.147*s,.096,z,.087,.013,.261,gold,0,UNIT.ico,0,finish.brass);
+      b(.069*s,.096,z-.131,.084,.013,.173,gold,0,UNIT.ico,0,finish.brass);
+    }
+    b(0,.096,z+.101,.267,.014,.223,gold,0,UNIT.ico,0,finish.brass);
+  }
+  props.board(-4.39,-1.36);
+  bar(0,5.719,-8.541,3.023,.186,.212,heart);
+  bar(0,6.277,-8.533,.218,1.452,.219,oak);
+  // Recess the guild banner behind the optional, player-selected roundel.
+  const banner=a.vertexCount;
+  pennon(a,art.kit,0,3.949,0,1.556);
+  transformSince(a,banner,new THREE.Matrix4().makeScale(1,1,.174).setPosition(0,0,-9.131));
+  for(const s of sides){
+    // Carved screens leave the rear centre clear for the chosen Frontier crest.
+    bar(s*2.179,2.636,-9.061,1.012,2.991,.127,green,0,finish.planks);
+    for(const y of [1.21,4.106])bar(s*2.179,y,-8.943,1.093,.143,.172,oak);
+    for(const u of [1.624,2.721])bar(s*u,2.636,-8.928,.104,3.069,.177,oak);
+    for(const t of sides)line(s*2.174,2.237,s*2.174+t*.312,2.939,-8.927,.066,brass);
+  }
+  for(const s of sides){
+    line(0,6.989,s*2.795,4.113,-8.987,.226,heart);
+    for(let j=0;j<2;j++)bar(s*(.871+j*.819),2.031,-9.133,.138,4.123,.069,umber);
+    bar(s*1.402,1.119,-9.119,2.789,.153,.132,heart);
+  }
+  tier(n,1);
+  n=a.vertexCount;
+  props.desk();props.rack();props.woods();
+  for(const s of sides)for(let j=0;j<4;j++){
+    const z=-2.306-j*1.992;
+    const first=a.vertexCount;
+    casement(1.247,1.514,false);
+    turn(first,s*3.298,2.26,z,s*Math.PI/2);
+    b(s*2.993,2.219,z,.069,1.271,.968,new THREE.Color(1.21,.531,.108));
+    for(const y of [1.54,2.216,2.893])bar(s*2.928,y,z,.101,.092,1.093,heart);
+    for(const u of [-.508,0,.508])bar(s*2.928,2.218,z+u,.097,1.392,.079,heart);
+  }
+  tier(n,2);
+  if(a instanceof Architecture)a.occlude(true);
+  turn(start,p.x,f.y0,p.z,p.yaw);
+  if(a instanceof Architecture){
+    const mesh=a.mesh(),g=mesh.geometry;
+    mesh.name='Ironwild Lodge';
+    // The shadow pass uses the structural prefix of this same index buffer.
+    let visibleCount=0;
+    mesh.onBeforeShadow=()=>{
+      visibleCount=g.drawRange.count;
+      g.setDrawRange(0,Math.min(visibleCount,g.userData.ranges[0]));
+    };
+    mesh.onAfterShadow=()=>g.setDrawRange(0,visibleCount);
+    g.userData.skyline=skyline;
+    g.userData.detailScale=.55;
+    g.userData.lowDetailScale=.41;
+    w.world.scenery.add(mesh);
+    if('districts' in w.world&&Array.isArray(w.world.districts))w.world.districts.push(g);
+    const [x,z]=f.w(-2.294,-7.33);
+    w.world.smokers.push({x,y:f.y0+7.784,z,kind:'chimney'});
+  }
+}
+/** Built into Homecoming's shared mesh on a first win. Empty pedestals
+ * belong to the static settlement and never change the walkable floor. */
+export function showSpecimens(a:GeoAcc,floor:number,wins:readonly BeastId[]) {
+  const {x,z,yaw}=site('lodge'),c=Math.cos(yaw),s=Math.sin(yaw);
+  for(const {id,u} of exhibits){
+    if(!wins.includes(id))continue;
+    const at=(dx:number,y:number,dz=0):V3=>[
+      x+(u+dx)*c+(shelf+dz)*s, floor+1.344+y, z-(u+dx)*s+(shelf+dz)*c,
+    ];
+    a.prim(UNIT.cyl,...at(0,.045),.842,.09,.842,gold);
+    if(id==='thornback'){
+      a.prim(UNIT.ico,...at(0,.546),.809,.741,.632,0x98572b,0,yaw);
+      a.prim(UNIT.ico,...at(0,.354,.232),.479,.395,.396,0xe0b980,0,yaw);
+      for(let j=0;j<3;j++){
+        a.prim(UNIT.ico,...at(0,.781-j*.051,.231-j*.216),.463,.371,.286,0x9e5f2e,.338,yaw);
+        for(const s of sides)a.prim(UNIT.ico,...at(.293*s,.633-j*.068,.18-j*.187),.397,.392,.299,j%2?0x754226:0xb37338,.14,yaw,s*.537);
+      }
+      for(const s of sides){
+        a.prim(UNIT.ico,...at(.189*s,.561,.306),.162,.114,.127,0x371d22,0,yaw,.29*s);
+        a.prim(UNIT.ico,...at(.088*s,.369,.404),.068,.103,.057,0x573329,0,yaw);
+      }
+      for(const side of sides){
+        const arc=(t:number,h:number,r:number)=>ring('y',at(side*t,h),r,r,8);
+        loft(a,[arc(.252,.388,.133),arc(.467,.431,.129),arc(.596,.614,.085),arc(.59,.826,.037)],
+          (_,n)=>n.y>0?cream:0xe0b980,{capEnd:at(side*.501,.993)});
+        a.prim(UNIT.cyl,...at(side*.235,.189),.322,.118,.322,umber,0,yaw,-.58*side);
+      }
+    } else if(id==='frostfang'){
+      a.prim(UNIT.ico,...at(0,.627),1.123,.349,.514,0xc9ecff,0,yaw);
+      for(const side of sides){
+        const fang=(t:number,h:number,r:number,v:number)=>ring('y',at(side*t,h,v),r,r,7);
+        loft(a,[fang(.336,.708,.15,.052),fang(.434,.531,.126,.117),fang(.431,.287,.081,.165),fang(.356,.147,.039,.188)],
+          (_,n)=>n.z>.34?0x64c9ec:0xd9faff,{capEnd:at(.258*side,.082,.216)});
+        for(let j=0;j<3;j++)a.prim(UNIT.ico,...at(side*(.067+.123*j),.572,.196),.133,.279,.161,0x8aceee,0,yaw,.155*side);
+      }
+      for(let j=-2;j<=2;j++){
+        const h=.642-.152*Math.abs(j),r=j?.111:.154;
+        const cut=(t:number,width:number)=>ring('y',at(j*(.09+.102*t),.531+h*t,j%2?.021:-.061),width,width,6);
+        loft(a,[cut(0,r*.76),cut(.68,r),cut(.985,.012)],(_,n)=>n.y>.28?0xc6f9ff:j%2?0x4794da:0x44cbef,{capEnd:true});
+      }
+    } else {
+      for(let j=-2;j<=2;j++){
+        const h=1.135-.142*Math.abs(j);
+        const crag=(k:number,r:number)=>ring('y',at(j*(.137+.111*k),h*k,-.158),r,r,5);
+        loft(a,[crag(.08,.133),crag(.669,.193),crag(.855,.144),crag(1,.071)],
+          (_,n)=>n.y>.4?0xb39372:0x4b4248,{capEnd:true});
+        a.prim(UNIT.ico,...at(.179*j,.284,.295),.204,.394,.216,j%2?0x5b4d49:0x89746a,0,yaw,-j*.241);
+      }
+      a.prim(UNIT.ico,...at(0,.38),1.014,.8,.791,0x655653);
+      for(const side of sides)a.prim(UNIT.ico,...at(.28*side,.48),.46,.81,.526,0x94806a,0,yaw,-side*.47);
+      a.prim(UNIT.ico,...at(0,.726,.096),.55,.946,.49,new THREE.Color(2.4,.82,.084),0,yaw,.2);
+      a.prim(UNIT.ico,...at(.11,.392,.316),.251,.421,.266,0xffb62c,0,yaw,-.33);
+    }
+  }
+}
