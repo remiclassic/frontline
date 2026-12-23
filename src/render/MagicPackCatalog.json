@@ -1,0 +1,306 @@
+[
+  {
+    "name": "AoE slash blue",
+    "family": "AoE effects"
+  },
+  {
+    "name": "AoE slash green",
+    "family": "AoE effects"
+  },
+  {
+    "name": "AoE slash orange",
+    "family": "AoE effects"
+  },
+  {
+    "name": "Crystals crossfade",
+    "family": "AoE effects"
+  },
+  {
+    "name": "Crystals crossfade 2",
+    "family": "AoE effects"
+  },
+  {
+    "name": "Crystals front attack",
+    "family": "AoE effects"
+  },
+  {
+    "name": "Ground AOE explosion",
+    "family": "AoE effects"
+  },
+  {
+    "name": "Laser AOE",
+    "family": "AoE effects"
+  },
+  {
+    "name": "Meteors AOE",
+    "family": "AoE effects"
+  },
+  {
+    "name": "Plexus AoE",
+    "family": "AoE effects"
+  },
+  {
+    "name": "Red energy explosion",
+    "family": "AoE effects"
+  },
+  {
+    "name": "Smoke AOE explosion",
+    "family": "AoE effects"
+  },
+  {
+    "name": "Snow AOE",
+    "family": "AoE effects"
+  },
+  {
+    "name": "Buff",
+    "family": "Character auras"
+  },
+  {
+    "name": "Debuff",
+    "family": "Character auras"
+  },
+  {
+    "name": "Healing",
+    "family": "Character auras"
+  },
+  {
+    "name": "Lightning aura",
+    "family": "Character auras"
+  },
+  {
+    "name": "Love aura",
+    "family": "Character auras"
+  },
+  {
+    "name": "Plexus",
+    "family": "Character auras"
+  },
+  {
+    "name": "Star aura",
+    "family": "Character auras"
+  },
+  {
+    "name": "Crystal effect blue",
+    "family": "Environment"
+  },
+  {
+    "name": "Crystal effect green",
+    "family": "Environment"
+  },
+  {
+    "name": "Crystal effect red",
+    "family": "Environment"
+  },
+  {
+    "name": "Teleport",
+    "family": "Environment"
+  },
+  {
+    "name": "Electro hit",
+    "family": "Hits and explosions"
+  },
+  {
+    "name": "Explosion",
+    "family": "Hits and explosions"
+  },
+  {
+    "name": "Green hit",
+    "family": "Hits and explosions"
+  },
+  {
+    "name": "Holy hit",
+    "family": "Hits and explosions"
+  },
+  {
+    "name": "Love hit",
+    "family": "Hits and explosions"
+  },
+  {
+    "name": "Snow hit",
+    "family": "Hits and explosions"
+  },
+  {
+    "name": "Star hit",
+    "family": "Hits and explosions"
+  },
+  {
+    "name": "Stones hit",
+    "family": "Hits and explosions"
+  },
+  {
+    "name": "Freeze circle",
+    "family": "Magic circles"
+  },
+  {
+    "name": "Healing circle",
+    "family": "Magic circles"
+  },
+  {
+    "name": "Magic circle",
+    "family": "Magic circles"
+  },
+  {
+    "name": "Magic circle 2",
+    "family": "Magic circles"
+  },
+  {
+    "name": "Magic shield blue",
+    "family": "Magic shields"
+  },
+  {
+    "name": "Magic shield pink",
+    "family": "Magic shields"
+  },
+  {
+    "name": "Magic shield yellow",
+    "family": "Magic shields"
+  },
+  {
+    "name": "Portal blue",
+    "family": "Portals"
+  },
+  {
+    "name": "Portal green",
+    "family": "Portals"
+  },
+  {
+    "name": "Portal red",
+    "family": "Portals"
+  },
+  {
+    "name": "Portal yellow",
+    "family": "Portals"
+  },
+  {
+    "name": "Charge slash blue",
+    "family": "Slash effects"
+  },
+  {
+    "name": "Charge slash purple",
+    "family": "Slash effects"
+  },
+  {
+    "name": "Charge slash red",
+    "family": "Slash effects"
+  },
+  {
+    "name": "Electro slash",
+    "family": "Slash effects"
+  },
+  {
+    "name": "Snow slash",
+    "family": "Slash effects"
+  },
+  {
+    "name": "Stone slash",
+    "family": "Slash effects"
+  },
+  {
+    "name": "Dust ground",
+    "family": "Smoke effects"
+  },
+  {
+    "name": "Dust hemisphere loop",
+    "family": "Smoke effects"
+  },
+  {
+    "name": "Dust loop",
+    "family": "Smoke effects"
+  },
+  {
+    "name": "Dust puff",
+    "family": "Smoke effects"
+  },
+  {
+    "name": "Smoke ground",
+    "family": "Smoke effects"
+  },
+  {
+    "name": "Smoke hemisphere loop",
+    "family": "Smoke effects"
+  },
+  {
+    "name": "Smoke loop",
+    "family": "Smoke effects"
+  },
+  {
+    "name": "Smoke puff",
+    "family": "Smoke effects"
+  },
+  {
+    "name": "Smoke vortex",
+    "family": "Smoke effects"
+  },
+  {
+    "name": "Sparks blue",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks explode blue",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks explode green",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks explode pink",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks explode red",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks explode white",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks explode yellow",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks flashing blue",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks flashing green",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks flashing pink",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks flashing red",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks flashing white",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks flashing yellow",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks green",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks pink",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks red",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks white",
+    "family": "Sparks"
+  },
+  {
+    "name": "Sparks yellow",
+    "family": "Sparks"
+  }
+]

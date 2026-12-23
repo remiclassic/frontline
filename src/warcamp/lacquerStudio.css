@@ -1,0 +1,117 @@
+#warcamp #wc-panel[data-page=armory] .lac-studio {
+  container-type:inline-size;
+  display:grid;
+  gap:.58em;
+  margin:.7em 0 .4em;
+  --lac-honey:#ffda94;
+  --lac-pale:#f9edd7;
+  --lac-mint:#9ce9d3;
+  --lac-edge:#d9b37d48;
+  color:var(--lac-pale);
+  button {font-size:.93em;padding:.55em .7em;min-height:2.42em;gap:.42em;text-align:center}
+  button[aria-pressed=true] {color:var(--lac-honey);border-color:#f9bc62}
+  button:focus-visible {outline:2px solid #95fff4;outline-offset:2px}
+  small {margin:0;color:#e3d6bf;font-size:.88em}
+  .lac-top,.lac-tools,.lac-filters,.lac-pager,.lac-heading,.lac-actions,.lac-strip,.lac-progress {
+    display:flex;align-items:center;gap:.45em
+  }
+  .lac-top,.lac-tools {justify-content:space-between;flex-wrap:wrap}
+  .lac-top {min-height:2.22em;padding:.15em 0;border-block:1px solid var(--lac-edge);font-size:.91em;color:var(--lac-mint)}
+  .lac-top span:first-child {color:#e3d5bd;margin-right:auto}
+  .lac-top b,.lac-heading small b {color:var(--lac-honey)}
+  .lac-top button:first-of-type {color:var(--lac-mint)}
+  .lac-link {min-height:2em;color:var(--lac-honey);background:#ffffff04;border:1px solid var(--lac-edge);box-shadow:none;padding:.32em .55em}
+  .lac-link[aria-pressed=true] {background:#23514f;color:#ddffed;border-color:#98ead2}
+  .lac-filters {gap:.25em;flex:1 1 auto}
+  .lac-filters button {flex:1 1 0;font-size:.88em;padding:.48em .4em}
+  .lac-pager {margin-left:auto;gap:.35em}
+  .lac-pager span {white-space:nowrap;font-variant-numeric:tabular-nums;color:#eddfc8;font-size:.87em}
+  .lac-pager button {font:600 1.44em/1 var(--royal-heading);padding:0;min-width:1.54em;min-height:1.54em}
+  .lac-grid,.lac-channels,.lac-swatches {display:grid;gap:.45em}
+  .lac-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lac-grid:empty {display:none}
+  .lac-grid .lac-card {
+    min-height:4.38em;padding:.44em .64em;gap:.7em;text-align:left;justify-content:flex-start;
+    border-color:#c8af8d47;
+    background:linear-gradient(120deg,color-mix(in srgb,var(--pigment) 32%,#232432),#1c202b 80%);
+  }
+  .lac-card[aria-pressed=true] {
+    border-color:#ffd78a;
+    background:linear-gradient(115deg,color-mix(in srgb,var(--pigment) 50%,#2a2531),#473225);
+    box-shadow:inset 0 0 0 1px #ffdf9455,0 0 .46em #e6ad5333
+  }
+  .lac-card .lac-icon {
+    width:3.25em;height:3.25em;flex:none;display:block;border-radius:.42em;
+    outline:1px solid #f4dbac80;outline-offset:-1px;box-shadow:0 .15em .3em #0008
+  }
+  .lac-card b {display:block;font-weight:650;line-height:1.14;text-wrap:balance}
+  .lac-card small {display:flex;align-items:center;flex-wrap:wrap;gap:.23em;margin-top:.25em;color:#e2cda7;font-size:.82em}
+  .lac-card small[data-equipped=true]{color:var(--lac-mint)}
+  .lac-card .lac-lock {color:inherit;width:.98em;height:.98em}
+  .lac-detail {
+    position:relative;display:grid;gap:.55em;min-width:0;
+    border:1px solid #dfb4776b;border-radius:.65em;padding:.74em .86em;
+    background:linear-gradient(110deg,#30303a,#1a222b 74%);box-shadow:inset 0 1px #fff1,0 3px 8px #0003
+  }
+  .lac-heading {gap:.62em}
+  .lac-heading>b {font:700 1.28em/1.08 var(--royal-heading);color:#ffe4b3;overflow-wrap:anywhere}
+  .lac-heading button {margin-left:auto;flex:none;font-size:.9em}
+  .lac-heading small {white-space:nowrap}
+  .lac-strip {flex:none;gap:.22em}
+  .lac-dot {
+    display:inline-block;flex:none;width:1.16em;height:1.16em;background:var(--pigment);
+    border-radius:50%;border:1px solid #ffebc692;box-shadow:inset 0 2px #fff2,0 1px 3px #0007
+  }
+  .lac-strip .lac-dot {width:.9em;height:.9em}
+  .lac-heading>.lac-dot {width:1.8em;height:1.8em;border-radius:.4em}
+  .lac-goal {line-height:1.36;color:#f0e4d4;font-size:.92em}
+  .lac-cost {display:flex;flex-wrap:wrap;gap:.35em}
+  .lac-cost span {padding:.4em .58em;background:#0c111989;border-radius:.44em;line-height:1.25;font-size:.87em}
+  .lac-cost b {color:#ffb591}
+  .lac-cost [data-ready=true] b,.lac-actions strong {color:var(--lac-mint)}
+  .lac-progress {font-size:.91em;color:var(--lac-honey)}
+  .lac-progress progress {flex:1;min-width:0;height:.54em;border:none;border-radius:1em;overflow:hidden;background:#0e151d;accent-color:#69c9bf}
+  .lac-progress progress::-webkit-progress-bar {background:#0e151d}
+  .lac-progress progress::-webkit-progress-value {background:linear-gradient(90deg,#4e99a9,#91eed0)}
+  .lac-actions {flex-wrap:wrap}
+  .lac-actions>* {flex:1 1 auto;justify-content:center;text-align:center}
+  .lac-edit {background:linear-gradient(110deg,#284347,#38304a);border-color:#9fd7c594;color:#e0fff5}
+  .lac-confirm,.lac-note {display:grid;gap:.6em;padding:.64em .72em;font-size:.93em;line-height:1.3;border:1px solid #deb77170;border-radius:.52em;background:#181a21;color:var(--lac-honey)}
+  .lac-channels {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .lac-channels button {min-height:2.75em}
+  .lac-swatches {grid-template-columns:repeat(8,minmax(0,1fr));padding:.18em;gap:.52em}
+  .lac-swatches button[aria-pressed] {
+    position:relative;padding:0;min-height:2.62em;
+    background:linear-gradient(128deg,#ffffff3d,transparent 43%,#0002 79%,#0004),var(--pigment);
+    border:1px solid #ffffff6b;border-radius:.43em;
+    box-shadow:inset 0 2px #fff2,inset 0 -3px #0002,0 2px 4px #0005
+  }
+  .lac-swatches button[aria-pressed=true] {outline:2px solid #ffdf98;outline-offset:2px}
+  .lac-swatches button[aria-pressed]:focus-visible {outline:3px solid #a0ffff}
+  .lac-swatches .lac-lock {position:absolute;bottom:.17em;right:.17em;color:#fff;background:#101520c4;box-sizing:border-box;padding:.16em;border-radius:50%;width:1.25em;height:1.25em}
+  @container(max-width:405px) {
+    .lac-grid {gap:.35em}
+    .lac-grid .lac-card {padding:.44em .42em;gap:.48em;font-size:.88em}
+    .lac-card .lac-icon {width:2.6em;height:2.6em}
+    .lac-heading {gap:.38em}
+    .lac-heading>b {font-size:1.15em}
+    .lac-top {font-size:.85em}
+    .lac-swatches {gap:.46em}
+    .lac-detail {padding:.56em}
+    .lac-tools {gap:.33em}
+    .lac-channels button {padding:.46em .25em}
+  }
+  @container(max-width:325px) {
+    .lac-card .lac-icon {width:2.25em;height:2.25em}
+    .lac-grid .lac-card {flex-direction:column;text-align:center}
+    .lac-card small {justify-content:center}
+    .lac-swatches {grid-template-columns:repeat(6,minmax(0,1fr))}
+    .lac-heading {flex-wrap:wrap}
+    .lac-heading small {order:3;width:100%}
+    .lac-actions button {padding:.5em .42em}
+  }
+  @media(pointer:coarse) {
+    button,.lac-swatches button[aria-pressed],.lac-pager button,.lac-link {min-height:38px}
+    .lac-pager button {min-width:34px}
+  }
+}

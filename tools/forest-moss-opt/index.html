@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warcamp · Small stone geometry</title>
+<style>
+body{max-width:1160px;margin:auto;background:#101a18;color:#f5edd7;font:16px system-ui;padding:2vw}
+h1{font:36px Georgia;margin:.4em 0}nav{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button,a{font:inherit;color:inherit;background:#253732;border:1px solid #495c52;padding:.45em .8em;border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:#edcf91;color:#13221c}
+figure{position:relative;margin:1em 0;--cut:50%;cursor:ew-resize;touch-action:pan-y}
+img{display:block;width:100%}#before{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+figure:after{content:"";position:absolute;inset:0 auto 0 var(--cut);width:2px;background:white}
+input{width:100%;accent-color:#edcf91}p{display:flex;justify-content:space-between}
+</style>
+<small>FRONTLINE &nbsp; / &nbsp; WARCAMP</small><h1>Small stone geometry</h1>
+<nav><button data-id="detail">Close-up</button><button data-id="scree">Scree</button><button data-id="detail-dusk">Dusk</button><button data-id="side">Side</button><button data-id="clearing">Clearing</button>
+<a href="/output/forest-v2/reference.png">Original mockup</a><a href="/play.html?camp&grove=V3&stone=mossOpt&quality=high">Walk the clearing</a></nav>
+<p><span>Original moss</span><span>Drag to compare</span><span>Optimized moss</span></p>
+<figure><img id="after" alt="Optimized moss"><img id="before" alt="Original moss"></figure>
+<input aria-label="Baseline visibility" type="range" value="50">
+<script>
+const fig=document.querySelector('figure'),slider=document.querySelector('input')
+slider.oninput=()=>fig.style.setProperty('--cut',slider.value+'%')
+fig.onpointerdown=e=>{fig.setPointerCapture(e.pointerId);drag(e)}
+fig.onpointermove=e=>{if(fig.hasPointerCapture(e.pointerId))drag(e)}
+function drag(e){slider.value=100*(e.clientX-fig.getBoundingClientRect().left)/fig.clientWidth;slider.oninput()}
+const buttons=document.querySelectorAll('button')
+for(const b of buttons)b.onclick=()=>{
+ for(const el of buttons)el.setAttribute('aria-pressed',el===b)
+ const base='/output/forest-moss-opt/'+b.dataset.id
+ document.querySelector('#after').src=base+'-opt.jpg'
+ document.querySelector('#before').src=base+'-moss.jpg'
+}
+buttons[0].click()
+</script>

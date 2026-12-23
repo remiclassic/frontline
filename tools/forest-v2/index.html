@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>West Wood · Studies in the undergrowth</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px 4%;max-width:1510px;background:#101815;color:#f4eddd;font:15px/1.5 system-ui}
+header,nav,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+header{justify-content:space-between}h1,h2{font:normal 38px Georgia;margin:0}h2{font-size:28px}
+small{letter-spacing:.17em;text-transform:uppercase;color:#d1b579;font-weight:600;font-size:11px}
+button,a{font:inherit;border:1px solid #46564d;background:#1c2a23;color:#eee7d5;text-decoration:none;padding:8px 13px;border-radius:5px;cursor:pointer}
+button:hover,a:hover,.selected{color:#142218;background:#e3cb94}
+main{display:grid;grid-template-columns:1.7fr 1fr;gap:14px}
+figure{margin:0;position:relative}canvas,#crop,#engine{height:clamp(335px,48vh,630px);width:100%;border-radius:9px;display:block;touch-action:none}
+#crop{background-color:#273128;background-repeat:no-repeat;background-image:url('/output/forest-v2/reference.png')}
+#engine{object-fit:contain;background:#121b17}
+figcaption{padding:10px 0;color:#c6cfc2}
+article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+article img{width:100%;border-radius:7px;display:block}p{color:#bec6b6;max-width:78ch}
+#facts{margin-left:auto;color:#c9bea5;font-variant-numeric:tabular-nums}
+#title{margin:20px 0 12px}#compare{margin:36px 0 14px}#views button{font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:800px){main,article{grid-template-columns:1fr}#crop{height:260px}body{padding:14px}button,a{padding:6px 9px;font-size:13px}}
+</style>
+<header><div><small>Frontline Ascendant &nbsp; / &nbsp; Forest floor V2</small><h1>West Wood</h1></div><nav>
+<a href="/tools/grove/">V1 archive</a><a href="/play.html?camp&grove=V2&quality=high" target="_blank">Walk the clearing ↗</a></nav></header>
+<nav id="assets"></nav>
+<header><h2 id="title"></h2><span id="facts"></span></header>
+<main><figure><canvas></canvas><img hidden id="engine"><figcaption id="caption">Studio light · Drag to orbit, scroll to zoom</figcaption></figure>
+<figure><div id="crop"></div><figcaption>Supplied mockup · Matching detail</figcaption></figure></main>
+<nav id="views"></nav><p id="note"></p>
+<h2 id="compare">Warcamp field captures</h2>
+<article></article>
+<footer><a href="/output/forest-v2/reference.png">Full reference</a><a href="/play.html?camp&grove=B&quality=high">Return to V1</a></footer>
+<script type="module" src="./review.js"></script></html>

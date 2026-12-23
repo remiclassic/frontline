@@ -1,0 +1,105 @@
+import { expect, test } from 'vitest';
+import { InstancedMesh, Matrix4, Scene, Vector3 } from 'three/webgpu';
+import { BattleFilm } from '../src/core/BattleFilm';
+import { DynProps } from '../src/render/DynProps';
+import { ColliderWorld } from '../src/world/Colliders';
+import { DynamicWorld } from '../src/world/Dynamic';
+import { setActiveMap } from '../src/world/Layout';
+import { MAPS } from '../src/world/maps';
+import { cleanup, match, world } from './harness';
+
+function pose(mesh:InstancedMesh, i=0) {
+  const matrix=new Matrix4();
+  mesh.getMatrixAt(i,matrix);
+  return matrix;
+}
+
+test('rolling props update only their own slots and reset after a break or a displacement',()=>{
+  const col=new ColliderWorld(), dyn=new DynamicWorld(), scene=new Scene();
+  const bale=dyn.addBreakable(col,'hay',3,2,4,Math.PI/2,1.5,0xc9b25c);
+  const barrel=dyn.addBreakable(col,'barrel',-5,1,4,0,0,0x9c3d2e);
+  dyn.addBreakable(col,'hay',7,2,4,0,1.35,0xc9b25c);
+  const view=new DynProps(scene,dyn);
+  const bales=scene.getObjectByName('Hay bales') as InstancedMesh;
+  const barrels=scene.getObjectByName('Barrels') as InstancedMesh;
+  const a=pose(bales), other=pose(bales,1), b=pose(barrels);
+  expect(a.determinant()).toBeCloseTo(bale.len);
+  bales.computeBoundingSphere();
+  bale.motion={origin:{x:3,y:2,z:4,yaw:bale.yaw},vx:0,vz:0,spin:Math.PI/2,tip:0};
+  bale.x+=.7*Math.PI/2;
+  view.moveProp(bale);
+  expect(bales.boundingSphere).toBeNull();
+  expect(new Vector3().setFromMatrixPosition(pose(bales)).x).toBeCloseTo(bale.x);
+  expect(new Vector3(0,1,0).transformDirection(pose(bales)).x).toBeCloseTo(1);
+  expect(pose(bales,1)).toEqual(other);
+  barrel.motion={origin:{x:-5,y:1,z:4,yaw:0},vx:0,vz:0,spin:1.2,tip:Math.PI/2};
+  barrel.yaw=Math.PI/2;
+  view.moveProp(barrel);
+  expect(new Vector3(0,1,0).transformDirection(pose(barrels)).x).toBeCloseTo(1);
+  expect(new Vector3().setFromMatrixPosition(pose(barrels)).y).toBeCloseTo(barrel.y+.4);
+  dyn.destroy(col,bale);
+  view.breakProp(bale);
+  expect(pose(bales).determinant()).toBe(0);
+  dyn.reset(col);
+  view.sync();
+  expect(pose(bales)).toEqual(a);
+  expect(pose(barrels)).toEqual(b);
+  view.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+test('the trunk falls along the impact direction without changing its authored rotation',()=>{
+  setActiveMap(MAPS.valley);
+  const col=new ColliderWorld(), dyn=new DynamicWorld(), scene=new Scene();
+  const tree=dyn.section(col,'pine',2,0,5,0,.5,6,.5,0x775544);
+  const view=new DynProps(scene,dyn);
+  const trunks=scene.getObjectByName('Breakable sections') as InstancedMesh;
+  const original=pose(trunks);
+  tree.fallYaw=Math.PI/2;
+  dyn.setStage(col,tree,3);
+  view.section(tree);
+  view.update(1);
+  expect(new Vector3(0,1,0).transformDirection(pose(trunks)).z).toBeCloseTo(-1);
+  expect(tree.yaw).toBe(0);
+  dyn.reset(col);
+  view.sync();
+  expect(pose(trunks)).toEqual(original);
+  view.dispose();
+});
+
+test('seeking replays a rolling bale and broken fence without restoring live collisions',()=>{
+  const w=world('valley'), m=match(w,{destruction:true});
+  const bale=m.dyn.breakables.find(b=>b.kind==='hay')!;
+  const fence=m.dyn.breakables.find(b=>b.kind==='fence')!;
+  const {x,y,z,yaw}=bale, film=new BattleFilm(m);
+  bale.motion={origin:{x,y,z,yaw},vx:1,vz:0,spin:1,tip:0};
+  bale.x=x+1; m.time=.2; film.record();
+  bale.x=x+2; bale.motion.spin=2; m.time=.4; film.record();
+  m.time=.6; film.record();
+  m.breakProp(bale); m.breakProp(fence); m.time=.8; film.record();
+  const scene=new Scene(), view=new DynProps(scene,m.dyn);
+  const bales=scene.getObjectByName('Hay bales') as InstancedMesh;
+  const fences=scene.getObjectByName('Fences') as InstancedMesh;
+  const start=film.sample(0).props, rolling=film.sample(.3).props, end=film.sample(.8).props;
+  expect(start.moved.size).toBe(0);
+  expect(start.broken).toBe(rolling.broken);
+  expect(rolling.moved.get(bale.id)!.spin).toBeCloseTo(1.5);
+  expect(film.sample(.4).props).toBe(film.sample(.6).props);
+  view.replayProps(start);
+  expect(pose(bales).elements[12]).toBeCloseTo(x);
+  expect(pose(fences).determinant()).toBeGreaterThan(0);
+  view.replayProps(rolling,start);
+  expect(pose(bales).elements[12]).toBeCloseTo(x+1.5);
+  view.replayProps(end,rolling);
+  expect(pose(bales).determinant()).toBe(0);
+  expect(pose(fences).determinant()).toBe(0);
+  view.replayProps(start,end);
+  expect(pose(bales).elements[12]).toBeCloseTo(x);
+  expect(bale.x).toBe(x+2);
+  expect(bale.col).toBeNull();
+  expect(fence.alive).toBe(false);
+  view.sync();
+  expect(pose(bales).determinant()).toBe(0);
+  view.dispose();
+  cleanup(w,m);
+});

@@ -1,0 +1,23 @@
+import {test,expect} from 'vitest';
+import * as T from 'three/webgpu';
+import {ArsenalRaven} from '../src/warcamp/ArsenalRaven';
+test('raven perches, unfolds for flight, holds reduced motion and releases geometry',()=>{
+  const raven=new ArsenalRaven();
+  const scene=new T.Scene();
+  scene.add(raven.root);
+  const size=()=>new T.Box3().setFromObject(raven.root,true).getSize(new T.Vector3());
+  expect(size().y).toBeGreaterThan(.36);
+  expect(size().y).toBeLessThan(.45);
+  expect(size().x).toBeLessThan(.32);
+  raven.tick(.2,true,true);
+  const spread=size();
+  expect(spread.x).toBeGreaterThan(.95);
+  raven.tick(.4,true,true);
+  expect(size()).toEqual(spread);
+  let count=0,disposed=0;
+  raven.root.traverse(o=>{if(o instanceof T.Mesh){count++;o.geometry.addEventListener('dispose',()=>disposed++);}});
+  raven.dispose();
+  expect(count).toBeGreaterThan(5);
+  expect(disposed).toBe(count);
+  expect(scene.children).toHaveLength(0);
+});

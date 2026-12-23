@@ -1,0 +1,210 @@
+/* Lodge panels share the game's modal, focus handling and scroll container. */
+#ui #modalBox[data-page=hunts], #ui #results.huntResults .huntBook {
+  display:block; width:min(94vw,1040px); max-height:94dvh; height:auto; padding:0; overflow:auto;
+  overscroll-behavior:contain;
+}
+#ui .huntBook {
+  --subtle:#d4cbbb;
+  padding:clamp(18px,3vw,34px); font:15px/1.38 var(--font); letter-spacing:0;
+}
+#ui #results.huntResults {justify-content:center; padding:0}
+#ui #results.huntResults .huntBook {width:min(92vw,800px);padding:26px 30px}
+.huntBook :is(header,nav,footer,.huntPreview,.huntRank>div,.huntItems,.huntItems>span,.huntParts) {
+  display:flex;align-items:center;gap:12px;
+}
+.huntBook header>svg {height:58px;width:auto;filter:drop-shadow(1px 3px 2px #0a090891)}
+#ui .huntBook h2 {display:block;font:700 clamp(25px,3.1vw,39px)/1.17 var(--royal-heading);margin:2px 0 0}
+.huntBook small {
+  display:block;color:var(--gold);font:700 11px/1.4 var(--font);
+  letter-spacing:.16em;text-transform:uppercase;
+}
+.huntRank {margin-left:auto;min-width:180px}
+.huntRank>div {justify-content:space-between;font:700 17px/1.6 var(--royal-heading)}
+.huntRank>div span {color:#d4cbbc;font:600 12px/1.3 var(--font)}
+.huntLine {background:#101417;border-radius:1px;margin:5px 0 0;height:5px}
+.huntLine i {display:block;height:100%;background:linear-gradient(90deg,#b07339,#f8d895)}
+.huntBook button {color:var(--subtle);font:600 14px/1.3 var(--font);letter-spacing:.025em;padding:10px 15px}
+.huntBook button:hover:not(:disabled) {color:#fff3d7;background-color:#edc06a12}
+.huntBook .huntClose {margin-left:10px; font-size:24px; padding:3px 10px;}
+.huntBook nav {flex-direction:row;margin:20px 0 18px;flex-wrap:wrap}
+.huntBook nav button {white-space:nowrap}
+.huntBook nav button[aria-pressed=true] {font-weight:700}
+.huntBook .huntVisit {margin-left:auto;padding-right:0}
+.huntCards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(7px,1.4vw,16px)}
+.huntBook .huntCards button {
+  width:100%; padding:0; position:relative; isolation:isolate; aspect-ratio:1.55; overflow:hidden;
+  text-align:left; border-radius:10px; border:1px solid #786752; background:#10141b; box-shadow:0 3px 6px #0009;
+}
+.huntArt {display:block;height:100%;width:100%;pointer-events:none}
+.huntCards button:after {content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0a0e16 0%,#0b0e14bd 22%,transparent 57%)}
+.huntBook .huntCards button[aria-pressed=true] {border-color:#ffe598; box-shadow:var(--royal-glow)}
+.huntCards button[aria-pressed=false] .huntArt {filter:brightness(.8) saturate(.77)}
+.huntCards button:hover .huntArt {filter:brightness(1.08)}
+.huntTier {position:absolute;top:0;left:13px;padding:5px 5px 14px;color:#ffe2a6;min-width:32px;text-align:center;
+  font:700 16px var(--royal-heading);background:#682e26;clip-path:polygon(0 0,100% 0,100% 100%,50% 81%,0 100%);border-inline:1px solid #d3a363}
+.huntCaption {position:absolute;z-index:1;bottom:8%;left:6%;right:5%;line-height:1.45;color:#e6d5b9;text-shadow:0 2px 3px #181713}
+.huntCaption b {display:block;color:#fff1d7;font:700 clamp(20px,2.35vw,31px)/1.2 var(--royal-heading)}
+.huntCaption span {font-size:12px;letter-spacing:.04em}
+.huntBook section {display:grid;grid-template-columns:1.35fr 1fr;gap:5%;margin-top:23px;align-items:center}
+.huntBook section>div+div {border-left:1px solid var(--line);padding-left:7%}
+.huntBook section strong {display:block;font:700 23px/1.32 var(--royal-heading);color:#ffebcb;margin-top:3px}
+.huntBook section strong span {display:inline-block;margin-left:8px;font:600 13px/1.4 var(--font);color:var(--subtle)}
+#ui .huntBook p {margin:7px 0 0;font-size:14px;color:#e0dacc;line-height:1.45;letter-spacing:0}
+#ui .huntBook p.huntAdvice {color:#e4c897;font:italic 15px/1.42 var(--royal-heading)}
+#ui .huntBook p.huntFine {color:var(--subtle);font-size:12px}
+.huntBook .huntItems,.huntParts {flex-wrap:wrap;gap:6px 14px;font-size:13px;margin:10px 0}
+.huntBook .huntItems>span {gap:5px}
+.huntItems b,.huntParts .done,.huntNotice {color:var(--gold)}
+.huntPreview .huntCloth {flex:none;height:auto;width:25%;filter:drop-shadow(0 4px 6px #0b0b0bcc)}
+.huntBook button.huntLead {
+  border-radius:6px; border:1px solid var(--line);
+  font:700 17px/1.15 var(--royal-heading);letter-spacing:0;padding:13px 20px;
+}
+.huntBook section .huntLead {width:100%;margin-top:5px}
+.huntBook .huntTrade {margin:3px 5px 0 0;padding:8px;border:1px solid var(--royal-rule);background:var(--royal-tile);border-radius:6px;color:var(--gold)}
+.huntBook .huntTrade:enabled:hover {border-color:var(--gold);filter:brightness(1.13)}
+.huntBook button.huntLead:disabled {background:#1f2127;color:#c9c3b6;cursor:default;border-color:#585455}
+.huntNotice:not(:empty) {margin-top:12px;text-align:right;font-size:13px}
+.huntBook .huntSummary {border-radius:4px;overflow:hidden;border:1px solid #987245;aspect-ratio:1.75}
+.huntBook footer {margin-top:22px;border-top:1px solid var(--line);padding-top:18px;justify-content:center;flex-wrap:wrap;gap:5px}
+#ui .realmHunt {padding-block:7px;border-block:1px solid #ba8d4f66}
+#ui .realmHunt button {color:#ffdb95}
+.atlas .huntBadge {
+  display:block; position:absolute; top:-13px; right:-8px; width:19px; height:22px; background:#772e21;
+  border:1px solid #ffe39d;clip-path:polygon(0 0,100% 0,100% 75%,50% 100%,0 75%);
+}
+.atlas .huntBadge:before {
+  content:"";position:absolute;left:5px;top:9px;width:7px;height:6px;border-radius:60% 60% 40% 40%;background:#ffe2a3;
+  box-shadow:-5px -3px 0 -2px #ffe2a3,-2px -6px 0 -2px #ffe2a3,2px -6px 0 -2px #ffe2a3,5px -3px 0 -2px #ffe2a3;
+}
+
+#ui.hunting :is(.hud-top,#compass,[data-cmd=tactical],#cmdBtn,#specBtn,[data-cmd=squads],#depScore,#factions,.dep-left>h3:first-child) {display:none!important}
+#huntHud {
+  top:10px;left:50%;transform:translateX(-50%);width:clamp(300px,34vw,455px);padding:3px 18px 0;
+  color:#fff1d5;text-shadow:0 1px 3px #130c04,0 0 5px #130c04;
+  font:600 13px/1.3 var(--font);
+  background:linear-gradient(90deg,transparent,#0d1018db 8%,#0d1018db 92%,transparent);
+}
+#huntHud>div:first-child {display:flex;justify-content:space-between;align-items:center;padding-left:30px;color:#ffe4b2}
+#huntHud svg {position:absolute;left:12px;top:1px;width:31px;height:34px}
+#huntHud strong {font:700 22px/1.25 var(--royal-heading)}
+#huntHud .huntHealth {margin:3px 3px 5px 6px;position:relative;transform:skewX(-26deg);border:1px solid #f7d388;background:#2c1d19;height:11px}
+.huntHealth i {display:block;height:100%;background:linear-gradient(#f18366,#c23f35)}
+.huntHealth:after {content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#311e19ac calc(10% - 2px) 10%)}
+.huntArmor {display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:0 6px}
+.huntArmor span {text-align:center;font-size:11px;padding-bottom:4px;background:linear-gradient(90deg,#f8cd83 var(--strength),#785c42 var(--strength)) 0 100%/100% 2px no-repeat}
+.huntArmor span.broken {color:#b0e6c6}
+#huntHud>div:last-child {text-align:center;padding:4px 0 6px}
+#huntHud .warning {color:#fff1af;background:#8c3027;letter-spacing:.05em}
+@media (max-height:700px) and (min-width:651px) {
+  #ui .huntBook {padding:16px 22px}
+  .huntBook header>svg {height:44px}
+  #ui .huntBook h2 {font-size:27px}
+  .huntBook nav {margin:10px 0 12px}
+  .huntBook .huntCards button {aspect-ratio:auto;height:clamp(130px,28dvh,185px)}
+  .huntBook section {margin-top:15px}
+}
+@media (max-width:800px),(max-height:520px) {
+  #ui #modalBox[data-page=hunts] {width:98vw;max-height:98dvh}
+  #huntHud {width:275px;top:3px;padding-inline:8px;font-size:11px}
+  #huntHud strong {font-size:16px}
+  #huntHud svg {left:10px;width:22px;height:24px}
+  #huntHud .huntHealth {height:7px;margin-block:2px}
+  #huntHud .huntArmor span {font-size:10px;padding-bottom:2px}
+  #huntHud>div:last-child {padding:2px}
+}
+@media (max-width:650px) {
+  #ui .huntBook,#ui #results.huntResults .huntBook {padding:16px 13px}
+  .huntBook header {gap:7px;flex-wrap:wrap}
+  .huntBook header>svg {height:38px}
+  #ui .huntBook h2 {font-size:21px}
+  .huntBook .huntClose {margin-left:auto;font-size:21px}
+  .huntBook .huntRank {order:4;width:100%;display:grid;grid-template-columns:1fr auto;align-items:center}
+  .huntRank .huntLine {grid-column:1/3;margin-top:1px}
+  .huntBook small {font-size:10px;letter-spacing:.08em}
+  .huntBook nav {justify-content:space-around;margin:10px 0;gap:0}
+  .huntBook nav button {font-size:clamp(10px,3.1vw,13px);padding:10px 2px;letter-spacing:0}
+  .huntBook .huntVisit {display:none}
+  .huntBook .huntCards button {aspect-ratio:.85}
+  .huntCaption b {font-size:clamp(13px,3.9vw,19px)}
+  .huntCaption span {font-size:10px;letter-spacing:0;line-height:1.1;display:block}
+  .huntTier {left:4px;font-size:12px;min-width:22px;padding:2px 0 7px}
+  .huntBook section {grid-template-columns:1fr;gap:12px;margin-top:14px}
+  .huntBook section>div+div {border:0;border-top:1px solid var(--line);padding:12px 0 0}
+  .huntBook section strong {font-size:19px}
+  .huntBook .huntSummary {max-width:300px;margin:auto}
+  .huntBook footer {margin-top:10px;padding-top:6px}
+}
+@media (max-height:480px) and (min-width:651px) {
+  #ui #modalBox[data-page=hunts] .huntBook,#ui #results.huntResults .huntBook {padding:10px 16px}
+  .huntResults .huntBook section {grid-template-columns:1fr 1.2fr}
+  .huntResults .huntBook footer {margin-top:8px;padding-top:7px}
+  .huntBook header>svg {height:36px}
+  #ui .huntBook h2 {font-size:21px;margin:0}
+  .huntBook nav {margin:6px 0 9px}
+  .huntBook nav button {font-size:13px;padding:7px 9px}
+  .huntBook section {margin-top:10px;gap:3%}
+  .huntBook .huntCards button {height:26dvh}
+  .huntBook section strong {font-size:18px}
+  .huntBook small {font-size:10px;letter-spacing:.09em}
+  #ui .huntBook p,#ui .huntBook p.huntAdvice {font-size:12px;line-height:1.28;margin-top:4px}
+  #ui .huntBook p.huntFine {font-size:11px}
+  .huntBook .huntItems,.huntParts {font-size:12px;margin:4px 0;gap:4px 8px}
+  .huntBook button.huntLead {padding:10px 8px}
+  .huntCaption span {font-size:11px}
+}
+
+/* Each contract uses the same colours as its field markers. */
+.huntSteps {list-style:none;padding:0;margin:8px 0 4px;counter-reset:step;display:grid;gap:4px}
+.huntSteps li {counter-increment:step;display:flex;align-items:baseline;gap:8px;font:600 13px/1.35 var(--font);color:#eee3cd}
+.huntSteps li:before {content:counter(step);font-weight:800;color:#142327;background:#8fe3ed;min-width:17px;text-align:center;border-radius:50%}
+.huntSteps li:nth-child(2):before {background:#ffb66f}
+.huntSteps.stonemaw li:first-child:before,.huntSteps.frostfang li:nth-child(2):before {background:#ffda7e}
+.huntSteps li:nth-child(3):before {background:#95efb4}
+#huntHud.guidedHunt {width:clamp(338px,34vw,440px);background:linear-gradient(90deg,transparent,#12171df2 6%,#10141ced 94%,transparent);padding-bottom:5px}
+#huntHud.frostfang>div:first-child {color:#b6f5ff}
+#huntHud.stonemaw>div:first-child {color:#ffcd78}
+#huntHud.searching :is(.huntArmor,.huntHealth){display:none}
+#huntHud.protected .huntHealth i {background:linear-gradient(#ffdc81,#c68827)}
+#huntHud.frostfang.protected .huntHealth i {background:linear-gradient(#b0f7ff,#42a0c5)}
+#huntHud.guidedHunt:not(.protected) .huntHealth i {background:linear-gradient(#93efcf,#349578)}
+.valleyObjectives {text-align:center;margin:4px 0;color:#f9dcaf;font-size:12px}
+#huntHud .valleyStep {color:var(--cue);padding:5px 2px 6px;letter-spacing:.02em;
+ background:linear-gradient(90deg,var(--cue) var(--left),transparent var(--left)) bottom / 100% 2px no-repeat,var(--wash);
+ font-weight:750;line-height:1.2;--wash:#594529b8;--cue:#fff1ce}
+#huntHud .valleyStep.bait {--wash:#133f4d;--cue:#a6f3ff}
+#huntHud .valleyStep.clear {--wash:#215052;--cue:#bffff0}
+#huntHud .valleyStep.danger {--wash:#932e1b;--cue:#fff0be}
+#huntHud .valleyStep.open {--wash:#175844;--cue:#a7ffe3}
+#huntHud .valleyStep.amber {--wash:#523115;--cue:#ffdd81}
+#huntHud .valleyStep.jump {--wash:#ffd071;--cue:#361a0f;text-shadow:none;letter-spacing:.09em}
+.valleyMarks {inset:0;overflow:hidden;pointer-events:none}
+.valleyMarks[hidden],.valleyMarks [hidden] {display:none}
+.valleyTag,.valleyFeedback {position:absolute;left:0;top:0;color:#ffd394;text-align:center;
+ font:800 11px/1.35 var(--font);letter-spacing:.06em;white-space:nowrap;text-shadow:0 1px 2px #080706}
+.valleyTag span:not(:empty),.valleyFeedback:not(:empty) {display:block;padding:2px 7px;border-radius:3px;background:#17151ce6}
+.valleyTag span:empty {display:none}
+.valleyTag i:not([hidden]) {display:block;height:5px;border:1px solid #130e0d;min-width:38px;
+ background:linear-gradient(90deg,currentColor var(--hp),#392023 var(--hp))}
+.valleyTag:after {content:'';display:block;margin:1px auto 0;width:0;border:4px solid transparent;border-top:6px solid;filter:drop-shadow(0 1px 1px #1a120c)}
+.valleyTag.mini,.valleyTag.threat {color:#ff7963}
+.valleyTag.lure {color:#93f6ff}
+.valleyTag.lure span {border:1px solid currentColor}
+.valleyTag.supply {color:#a2f4b8}
+.valleyTag.ember {color:#ffdb78}
+.valleyTag.ember span,.valleyTag.ice span {border:1px solid currentColor}
+.valleyTag.ice {color:#a2f6ff}
+.valleyTag.cover {color:#ffe4a0}
+.valleyTag.cover:after {display:none}
+.valleyTag.threat span:not(:empty){color:#fff4ce;background:#a63318}
+.valleyFeedback{left:50%;top:57%;transform:translateX(-50%);color:#ffda76}
+@media (max-width:800px),(max-height:520px){
+  #huntHud.guidedHunt{width:min(290px,76vw);padding-bottom:1px}
+  .valleyObjectives{font-size:10px;margin:2px 0}
+  .valleyTag,.valleyFeedback{font-size:9px}
+  .huntSteps li{font-size:12px}
+}
+.valleyTarget {position:absolute;left:0;top:0;width:26px;height:26px;box-sizing:border-box;
+ border:2px solid #ffdf86;box-shadow:0 0 5px #4a290f,inset 0 0 4px #3c2109;
+ clip-path:polygon(0 0,35% 0,35% 35%,65% 35%,65% 0,100% 0,100% 35%,65% 35%,65% 65%,100% 65%,100% 100%,65% 100%,65% 65%,35% 65%,35% 100%,0 100%,0 65%,35% 65%,35% 35%,0 35%)}
+.valleyTarget.exposed {border-color:#90ffdc}

@@ -1,0 +1,72 @@
+<!doctype html><link rel="icon" href="data:,"><title>Fortification sample bench</title>
+<script type="module">
+import * as T from 'three/webgpu'
+import {Carver,modules} from '/src/warcamp/Fortifications.ts'
+import {paintedSheet,Surface} from '/src/warcamp/TimberFinish.ts'
+const r=new T.WebGPURenderer({antialias:true,forceWebGL:true})
+await r.init()
+r.setSize(1366,768)
+document.body.append(r.domElement)
+const scene=new T.Scene(),cam=new T.OrthographicCamera(-10.67,10.67,6,-6,.1,180)
+scene.background=new T.Color(0x28303d)
+const light=new T.DirectionalLight(0xffedd6,2.5)
+light.position.set(-5,9,7)
+scene.add(light,new T.HemisphereLight(0xfffaff,0x939ab3,1.31))
+const study={}
+const sheets=['original','soft','carved'].map(t=>paintedSheet(t))
+const c=new Carver(true,47)
+modules.crown(c)
+const g=c.a.build()
+c.finish.apply(g,c.uv,'C',true)
+for(const [i,map] of sheets.entries())study['gate'+i]=new T.Mesh(g,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,map}))
+study.gateClay=new T.Mesh(g,new T.MeshLambertMaterial({side:T.DoubleSide,color:0xb8b0a8}))
+import {sampleBay} from '/src/warcamp/PalisadeStudy.ts'
+for(const i of [0,1,2]){
+ const c=sampleBay(i),g=c.a.build()
+ c.finish.apply(g,c.uv,'C',true)
+ study['bay'+i]=new T.Mesh(g,study.gate2.material)
+}
+const low=document.createElement('canvas');low.width=low.height=256
+low.getContext('2d').drawImage(sheets[2].image,0,0,256,256)
+const reduced=new T.CanvasTexture(low);reduced.flipY=false;reduced.anisotropy=4
+const nearest=sheets[2].clone();nearest.minFilter=nearest.magFilter=T.NearestFilter;nearest.anisotropy=1;nearest.needsUpdate=true
+for(const [key,map] of Object.entries({low:reduced,nearest,unlit:sheets[2],noAO:sheets[2]})){
+ const geo=c.a.build()
+ const {ao}=c.finish.apply(geo,c.uv,'C',true)
+ if(key==='noAO'){
+  const a=geo.attributes.color.array
+  ao.forEach((v,i)=>{a[3*i]/=v;a[3*i+1]/=v;a[3*i+2]/=.12+.88*v})
+ }
+ const Mat=key==='unlit'?T.MeshBasicMaterial:T.MeshLambertMaterial
+ study['gate'+key]=new Mat({vertexColors:true,side:T.DoubleSide,map})
+ study['gate'+key]=new T.Mesh(geo,study['gate'+key])
+}
+const angles={gate:[0,7,0,.788],wall:[0,2.58,0,2.01],wood:[4.98,5.89,2.43,2.97],roof:[6.86,11.45,1,2.07],stone:[4.68,.67,2.32,6],iron:[4.92,7.57,2.8,7.6],brass:[1.08,8.64,3.16,6],fabric:[6.87,5.22,2.64,2.49]}
+window.take=(view,mode)=>{
+ light.position.set(mode==='reverse'?5:-5,9,7)
+ light.intensity=mode==='key'?3.6:2.5
+ scene.children[1].intensity=mode==='fill'?.62:1.31
+ const bay=view.startsWith('bay')
+ const m=study[(bay?'bay':'gate')+mode]??study.gate2
+ const [x,y,z,zoom]=angles[view]??[0,2.66,0,1.89]
+ scene.add(m)
+ cam.position.set(x+6,y+(view==='roof'?14:3),z+31);cam.lookAt(x,y,z);cam.zoom=zoom;cam.updateProjectionMatrix()
+ const perspective=new T.PerspectiveCamera(50,1366/768,.1,90)
+ if(bay){
+  const back=view.includes('Back')?-1:1
+  const dist=view.includes('Near')?3.8:view.includes('Play')?13:7.1
+  perspective.position.set(.84,dist===3.8?3.69:1.7,back*dist)
+  perspective.lookAt(0,dist===3.8?3.95:2.62,0)
+ }
+ r.render(scene,bay?perspective:cam)
+ const jpg=r.domElement.toDataURL('image/jpeg',.97).split(',')[1]
+ scene.remove(m)
+ return jpg
+}
+</script>
+
+
+
+
+
+

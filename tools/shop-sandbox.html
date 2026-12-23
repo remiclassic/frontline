@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Royal Outfitters · Local checkout test</title>
+<style>
+body{max-width:42rem;margin:8vh auto;padding:1rem;background:#141723;color:#f8ecd5;font:1rem/1.5 system-ui}h1,h2{font:2rem Georgia;color:#ffe09b}h2{font-size:1.4rem}small,a{color:#f6c874}button,input{font:inherit;margin:.35rem .25rem .35rem 0;border:1px solid #ad8b53;padding:.65rem;border-radius:.35rem}button{background:#e6c987;color:#19171a;cursor:pointer}input{width:min(90%,23rem);background:#252636;color:inherit}section{padding:1rem;margin:1rem 0;background:#202330;border-radius:8px}summary{cursor:pointer}nav{display:flex;gap:1rem;flex-wrap:wrap}output{display:block;color:#ffe09b}
+</style>
+<small>FRONTLINE · LOCAL TEST ONLY</small>
+<h1>Royal Outfitters</h1>
+<p>No real payments. This test never spends Laurels or changes a Captain. The local server forgets every test order when stopped.</p>
+<nav><a href="/wildwood">Wildwood</a><a href="/dawn">Dawn</a><a href="/eclipse">Eclipse</a></nav>
+<section><h2 id="title"></h2><p id="status"></p><div id="actions"></div><output aria-live="polite"></output></section>
+<details><summary>Test account and recovery</summary><p>Paste this generated test key in another browser on this computer to recover the same test purchases. Never enter a real account credential.</p>
+<label>Local test key<br><input id="key" maxlength="32" autocomplete="off" spellcheck="false"></label>
+<button id="restore">Restore purchases</button><button id="create">New test account</button></details>
+<h2>Purchase history</h2><ol id="history"></ol>
+<script type="module">
+const el=id=>document.getElementById(id),sku=location.pathname.slice(1),keyInput=el('key'),message=document.querySelector('output');
+keyInput.value=sessionStorage.getItem('fixture')??'';
+const post=async data=>{
+  const res=await fetch('/sandbox',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(5000)});
+  if(!res.ok)throw Error();
+  return res.json();
+};
+async function perform(action,receipt){
+  el('actions').replaceChildren();el('history').replaceChildren();el('status').textContent='';
+  keyInput.disabled=el('create').disabled=el('restore').disabled=true;
+  message.textContent='Checking test orders…';
+  try{
+    if(action==='create'){keyInput.value=(await post({action})).key;action='restore';}
+    const key=keyInput.value.trim();
+    if(!/^[a-f0-9]{32}$/.test(key))throw Error();
+    const stamp=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+    const checkpoint='fixture-version-'+Array.from(new Uint8Array(stamp),b=>b.toString(16).padStart(2,'0')).join('');
+    const minimum=Number(sessionStorage.getItem(checkpoint)??0);
+    const data=await post({key,action,sku,request:crypto.randomUUID(),receipt,minimum});
+    if(minimum&&!(data.version>=minimum))throw Error();
+    if(data.version)sessionStorage.setItem(checkpoint,String(data.version));
+    sessionStorage.setItem('fixture',key);
+    const latest=data.history.filter(order=>order.sku===sku).at(-1);
+    el('title').textContent=data.catalog[sku];
+    const owned=data.owned.includes(sku),pending=latest?.status==='pending';
+    el('status').textContent=owned?'Owned in this test account':pending?'Pending · confirm to simulate payment':'Cosmetic armour set · 1 test token';
+    const button=document.createElement('button');
+    button.textContent=owned?'Simulate full refund':pending?'Confirm test purchase':'Start test checkout';
+    button.onclick=()=>perform(owned?'refund':pending?'confirm':'checkout',latest?.receipt);
+    el('actions').append(button);
+    for(const order of data.history.reverse()){
+      const li=document.createElement('li');
+      li.textContent=data.catalog[order.sku]+' · '+order.status+' · '+new Date(order.created).toLocaleString()+' · '+order.receipt.slice(0,8);
+      el('history').append(li);
+    }
+    message.textContent=action==='restore'?(data.version?'Test history verified and restored.':'Test history restored.'):
+      action==='refund'?'Test entitlement revoked.':action==='confirm'&&owned?'Test entitlement granted.':'';
+  }catch{
+    message.textContent='Could not verify this order. Restore with the same test key before trying again.';
+    document.querySelector('details').open=true;
+  }finally{keyInput.disabled=el('create').disabled=el('restore').disabled=false;}
+}
+keyInput.oninput=()=>{el('actions').replaceChildren();el('history').replaceChildren();el('status').textContent='';message.textContent='Restore to continue.';};
+el('restore').onclick=()=>perform('restore');el('create').onclick=()=>perform('create');
+perform(keyInput.value?'restore':'create');
+</script></html>

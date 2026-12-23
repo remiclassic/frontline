@@ -1,0 +1,100 @@
+/* Load before the screen-specific layers so compact labels keep their metrics
+   on both the ink and paper themes. Preserve game colours and user zoom. */
+@layer readability {
+  html body {
+    --copy: "Segoe UI", system-ui, Arial, sans-serif;
+    --label: "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+    font-synthesis-weight:none;
+  }
+  :is(#warcamp,#ui,dialog,#locker) :is(button,input,select,textarea,kbd){
+    font-synthesis-weight:none!important;
+    font-stretch:normal!important;
+  }
+  :is(#warcamp,#ui,dialog,#locker) :is(p,li,td,textarea,input,select,.prose,.bdesc,.wc-description){
+    font-family:var(--copy)!important;
+    letter-spacing:normal!important;
+  }
+  :is(#ui,#warcamp,dialog,#locker) kbd{
+    font-family:var(--label)!important;
+    font-weight:700!important;
+    letter-spacing:.02em!important;
+  }
+  #warcamp #wc-hud #wc-me :is(b,.wc-kicker){
+    font-family:var(--copy)!important;
+    text-transform:none!important;
+    line-height:1.22!important;
+    letter-spacing:normal!important;
+    text-shadow:none!important;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  #wc-me b{font-weight:700!important}
+  #wc-me .wc-kicker{font-weight:600!important;margin:0 0 .15em!important}
+  #wc-me .wc-kicker::before{content:none!important}
+  body:not(.touch) #wc-me{
+    & > span:last-child{padding-top:0!important;min-width:0}
+    & b{font-size:clamp(17px,1.34vw,26px)!important}
+    & .wc-kicker{font-size:clamp(12px,.84vw,17px)!important}
+    & #wc-main-key{font-size:clamp(13px,.92vw,17px)!important}
+  }
+  @media(min-width:831px) and (min-height:531px){
+    body:not(.touch) #warcamp #wc-hud #wc-me{
+      gap:clamp(4px,.42vw,8px)!important;
+      min-width:clamp(236px,19vw,390px)!important;
+    }
+  }
+  #hud #compassStrip span{
+    color:#fff!important;
+    font:600 12px/1.15 var(--label)!important;
+    text-shadow:0 1px 2px #031428,0 0 3px #031428!important;
+  }
+  #hud #compassStrip .card4{font-size:14px!important;font-weight:700!important}
+  #hud :is(.mk,.mk .dist,#squad .hd){
+    text-shadow:0 1px 2px #031428,0 0 3px #031428!important;
+  }
+  #ui #hud :is(#weapon .nm,#weapon .fm,#clsName,#squad .hd,#squad .sm,#prompt,#hint,.tick-row){
+    font-family:var(--label)!important;
+    font-weight:600!important;
+    letter-spacing:.025em!important;
+    line-height:1.18!important;
+  }
+  #ui #hud :is(#weapon .nm,#weapon .fm,#clsName,#squad .hd){
+    font-size:clamp(12px,.85vw,16px)!important;
+  }
+  #ui #hud :is(.ammo,.hpn,.tick){font-variant-numeric:tabular-nums}
+  :is(#ui #modalBox,#wc-panel,#locker) :is(.prose,.bdesc,.fj-copy,.wc-copy){
+    line-height:1.42!important;
+  }
+  :is(#ui,#warcamp) :is(.wc-kicker,.pc-tabs button,.lk-tabs button,.srow label,.map-hint){
+    font-family:var(--label)!important;
+    letter-spacing:.035em!important;
+    font-weight:600!important;
+  }
+  @media(min-width:960px) and (min-aspect-ratio:6/5){
+    body:not(.touch) #deploy :is(.card b,.sq-row,.tag,#trailBtn,#depMode,.load span){
+      font-family:var(--label)!important;
+      font-weight:700!important;
+      letter-spacing:0!important;
+    }
+    #deploy .card b{font-size:clamp(12px,.95vw,19px)!important}
+    #deploy #depMode{font-size:clamp(11px,.82vw,17px)!important}
+    #deploy :is(.card i,.sq-row .st,.load span,#trailHint){
+      font-size:clamp(12px,.89vw,18px)!important;
+      line-height:1.12!important;
+    }
+    #deploy #trailBtn{font-size:clamp(12px,.9vw,17px)!important}
+    #deploy .card .tag{font-size:clamp(12px,.9vw,17px)!important}
+    #modalBox[data-page=battle] .mapcard i{font-size:clamp(12px,.89vw,18px)!important}
+    #modalBox[data-page=battle] :is(.fieldTabs,.fieldBrief+.srow) button:not([data-act=map-scroll]){
+      font-size:clamp(13px,1vw,19px)!important;
+    }
+    #matchShop[open] :is(.mc-info,.mc-card b,.mc-families button,footer,.mc-note){
+      font-family:var(--label)!important;
+      font-size:clamp(13px,1.08vw,2dvh)!important;
+      font-weight:600!important;
+      letter-spacing:normal!important;
+    }
+    #matchShop .mc-effect{font-size:clamp(14px,1.08vw,2dvh)!important}
+  }
+}

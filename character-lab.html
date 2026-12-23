@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frontline · Character Lab</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#19191e;color:#f4e6cc;font:14px system-ui}
+main{margin-left:340px;height:100dvh;display:grid;grid-template-rows:1fr auto;background:radial-gradient(ellipse at 50% 46%,#81786c,#47454a 54%,#22222a)}
+#model{display:block;width:100%;height:100%;min-height:0;touch-action:none;cursor:grab}
+footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:6px;background:#19191e}
+footer :is(select,button){color:inherit;background:#302c33;border:1px solid #907652;padding:5px 7px;border-radius:5px;text-transform:capitalize}
+.pilot-quick button[aria-pressed=true]{background:#f1b35b;color:#211c18;border-color:#f1b35b}
+.pilot-quick button:disabled{opacity:.4}
+.cel-panel .pilot-quick button{padding:6px}
+.cel-panel .pilot-quick{position:relative;background:#171520;padding:7px 0;z-index:1}
+.cel-preview .cel-panel select{padding:8px 6px}
+@media(max-width:720px){
+  main{margin:0;height:60dvh}
+  body .cel-preview{top:60dvh;left:0;width:100%;background:#19191e;padding:5px 9px}
+  body .cel-panel{width:100%;max-height:calc(40dvh - 50px)}
+  footer{gap:6px;padding:5px;font-size:12px}
+  footer span{display:none}
+  footer input[type=range]{width:76px}
+}
+</style>
+<main>
+<canvas id="model" aria-label="Rotate character"></canvas>
+<footer><select id="species" aria-label="Species"></select>
+<button id="replay">Replay</button><label><input type="checkbox" id="spin"> Turntable</label><label><input id="freeze" type="checkbox"> Hold pose</label><label>Zoom <input id="zoom" type="range" min="0" max="100" value="0"></label>
+<select id="angle" aria-label="View"><option value="-.36">¾ view</option><option value="0">Front</option><option value="1.57">Right</option><option value=".56">Right ¾</option><option value="-1.57">Side</option><option value="2.68">Rear ¾</option><option value="3.14159">Rear</option></select>
+<select id="focus" aria-label="Detail"><option value="">Full</option><option>Portrait</option><option>Eyes</option><option>Torso</option><option>Boots</option><option>Tail</option></select>
+<select id="motion" aria-label="Animation" style="max-width:145px"></select>
+<select id="overlay" aria-label="Rig inspection"><option>Rig off</option><option>Skeleton</option><option>Weights</option><option>Bounds</option><option>Tail clearance</option></select>
+<output id="counts"></output></footer>
+</main>
+<script type="module" src="/src/dev/CharacterLab.ts"></script>
+</html>
