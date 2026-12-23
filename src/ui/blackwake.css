@@ -1,0 +1,115 @@
+/* Use the shared film controls and pause behaviour. Keep field overlays
+   clear of the centre sight and of the landscape touch controls. */
+#gull-quay.blackwake {--brass:#ffce82;--foam:#8cded9;--ink:#081421;--faint:#e9e4d835;--text:#eae6db;color:var(--text);font:500 clamp(14px,1.14vw,20px)/1.48 "Segoe UI",sans-serif}
+.blackwake .bw-shade{position:absolute;inset:0;display:flex;overflow:auto;background:linear-gradient(90deg,#050e18fc,#091722f0 32%,#0a1824d1 44%,transparent 76%),linear-gradient(0deg,#07101bb3,transparent 40%)}
+.blackwake .bw-sheet{margin:auto 0;padding:5vh 0 5vh max(5vw,env(safe-area-inset-left));width:min(46em,54vw)}
+.blackwake .bw-sheet :is(h1,h3,p){margin:0}
+.blackwake .bw-sheet h1{font:normal clamp(2em,3.6vw,3.8em)/1.1 Georgia,serif;color:#fff6df;margin:.25em 0;letter-spacing:-.035em;text-wrap:balance}
+.blackwake[data-mode=book] .bw-sheet h1{font-size:clamp(3.4em,6.3vw,6.2em);margin:.12em 0 .02em}
+.blackwake .bw-sheet h3{font:italic 1.65em/1.3 Georgia,serif;color:#edc896}
+.blackwake .bw-sheet p{margin:1.1em 0;font-size:1.12em;max-width:31em;color:#e0e8e6;text-wrap:pretty}
+.blackwake .bw-sheet p.bw-byline{font-size:.95em;color:#b7cbcd;margin:.16em 0}
+.blackwake .bw-tag{color:var(--foam);font-weight:600;font-size:.95em}
+.blackwake .bw-sheet small,.blackwake .bw-goal small,.blackwake .bw-sheet footer span{font-weight:750;font-size:.76em;letter-spacing:.18em;text-transform:uppercase;color:var(--brass)}
+.blackwake .bw-sheet small:before{content:'◆';display:inline-block;color:var(--brass);margin-right:.8em}
+.blackwake .bw-path{display:flex;align-items:center;justify-content:space-between;gap:.4em;max-width:36em;margin:1.6em 0;padding:1em 0;border-block:1px solid var(--faint);font-weight:600;color:#bbc7cf;font-size:.93em}
+.blackwake .bw-path span{display:flex;align-items:center;gap:.36em}
+.blackwake .bw-path i{display:grid;place-content:center;font-style:normal;border:1px solid currentColor;width:1.6em;height:1.6em;border-radius:50%;opacity:.84}
+.blackwake .bw-path .now{color:var(--brass)}
+.blackwake .bw-path .done{color:var(--foam)}
+.blackwake .bw-relic{display:flex;align-items:center;gap:.7em;margin:1.3em 0;font-size:.88em;color:#b8c3c5}
+.blackwake .bw-relic:before{content:'';display:inline-block;width:1.5em;height:1.9em;background:linear-gradient(125deg,#ffe0b2,#f46c63 65%,#722935);clip-path:polygon(0 10%,25% 0,50% 22%,75% 0,100% 10%,90% 73%,50% 100%,10% 73%,12% 20%,21% 64%,50% 86%,79% 64%,86% 18%,50% 49%,0 10%)}
+.blackwake .bw-relic b{color:#ff9b8e;font:600 1.23em Georgia}
+.blackwake .bw-links,.blackwake .bw-sheet footer{display:flex;align-items:center;gap:.55em;flex-wrap:wrap;margin-top:1.1em}
+.blackwake .bw-sheet footer{margin-top:1.5em;padding-top:.95em;border-top:1px solid var(--faint)}
+.blackwake :is(.bw-sheet,.bw-field) button{font:650 .94em/1.18 "Segoe UI",sans-serif;cursor:pointer;border:1px solid #909da26b;border-radius:4px;background:#0a1a27dc;color:#faf0db;min-height:2.75em;box-shadow:0 3px 12px #02071033;padding:.75em 1.02em;letter-spacing:.015em;touch-action:manipulation}
+.blackwake :is(.bw-sheet,.bw-field) button:is(:hover,:focus-visible){border-color:var(--brass);color:#ffdba3;outline:1px solid #ffc478}
+.blackwake .bw-sheet button:is(.bw-main,.bw-sign){background:linear-gradient(175deg,#ffdf9f,#e7aa56);color:#152436;border:1px solid #ffe1ac;font-weight:800}
+.blackwake .bw-sheet button.bw-sign{background:#902e27;color:white;border-color:#ef9372}
+.blackwake .bw-sheet footer button{padding:0 .25em;min-height:2em;font-size:.9em;box-shadow:none;border:none;background:none;color:#e0d4bd;text-decoration:underline;text-underline-offset:.33em;text-decoration-color:#deb37766}
+.blackwake .bw-sheet button.bw-order{display:block;margin:1em 0;padding:1em 1.3em;line-height:1.45;text-align:left;background:#0c1c26db;font-weight:500;border-left:3px solid var(--foam)}
+.blackwake .bw-order b{display:block;color:var(--brass);font:600 1.26em/1.6 Georgia}
+.blackwake .bw-field{touch-action:none;position:absolute;inset:0;cursor:crosshair;--x:max(2.4vw,env(safe-area-inset-left));--y:max(3.3vh,env(safe-area-inset-top));background:linear-gradient(0deg,#04121f8f,transparent 22%,transparent 78%,#03101c8c);text-shadow:0 1px 5px #000,0 1px 2px #000;font-size:clamp(13px,1.1vw,20px)}
+.blackwake .bw-field>*{position:absolute;pointer-events:none}
+.blackwake .bw-field button{pointer-events:auto}
+.blackwake .bw-goal{top:var(--y);left:var(--x);width:28%;border-left:2px solid var(--brass);padding:.35em .85em;background:linear-gradient(90deg,#041422d9,transparent)}
+.blackwake .bw-goal strong{display:block;font:700 1.16em/1.26 Georgia}
+.blackwake .bw-goal div{font-size:.87em;margin-top:.24em}
+.blackwake .bw-corner{top:var(--y);right:var(--x)}
+.blackwake .bw-boss{top:var(--y);left:33%;width:34%;text-align:center;color:#ffeddb;font:700 1.1em Georgia}
+.blackwake :is(.bw-boss,.bw-health) i{display:block;width:100%;height:.44em;border:1px solid #01121a;margin:.28em 0;background:#00111fd9;box-shadow:0 0 0 1px #dfecf426;overflow:hidden}
+.blackwake :is(.bw-boss,.bw-health) em{display:block;height:100%;transform-origin:left;background:#f0785e}
+.blackwake .bw-health{left:var(--x);bottom:var(--y);width:12em;font-size:.95em}
+.blackwake .bw-health em{background:#6ce2cf}
+.blackwake .bw-health i:last-child{height:.33em}
+.blackwake .bw-health i:last-child em{background:var(--brass)}
+.blackwake .bw-mag{right:var(--x);bottom:var(--y);text-align:right;color:var(--foam)}
+.blackwake .bw-mag strong{display:block;color:white;font:bold 1.75em/1.2 "Segoe UI",sans-serif}
+.blackwake .bw-mag span{color:#f9e7cf}
+.blackwake .bw-mark{font:600 2em Georgia;color:#ffda83;transform:translate(-50%,-90%);text-shadow:0 1px 4px black}
+.blackwake .bw-reticle{left:50%;top:50%;width:0;height:0;pointer-events:none}
+.blackwake .bw-field :is(aside,output,.bw-keys){left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:54%}
+.blackwake .bw-field aside{bottom:10%;font-weight:650;padding:.26em .8em;background:#04101d99}
+.blackwake .bw-field output{top:60%;padding:.42em .9em;background:#061521e0;border:1px solid var(--brass);color:#ffe2a9;font-weight:bold}
+.blackwake .bw-field :is(output,aside):empty{display:none}
+.blackwake .bw-keys{bottom:var(--y);font-size:.83em;opacity:.92}
+.blackwake .bw-mobile,.blackwake.bw-touch .bw-keys{display:none}
+.blackwake.bw-touch .bw-mobile{display:block;inset:0;--btn:clamp(44px,min(6.6vw,14vh),79px)}
+.blackwake .bw-mobile :is(button,[data-pad=stick]){position:absolute;pointer-events:auto;touch-action:none;display:grid;place-items:center;padding:0;width:var(--btn);height:var(--btn);border-radius:50%;background:#061826a6;border:1px solid #e4eeeea8;line-height:1;font-size:.92em}
+.blackwake .bw-mobile button.held{background:#725633d9}
+.blackwake .bw-mobile [data-pad=stick]{bottom:9%;left:6%;width:calc(2.18 * var(--btn));height:calc(2.18 * var(--btn));background:#0318294f}
+.blackwake .bw-mobile [data-pad=stick] i{width:40%;height:40%;background:#d7e5dd8f;border-radius:50%}
+.blackwake .bw-mobile [data-pad=fire]{width:calc(1.35 * var(--btn));height:calc(1.35 * var(--btn));background:#9f4229b0;bottom:11%;right:calc(1.2 * var(--btn))}
+.blackwake .bw-mobile [data-pad=ads]{top:32%;left:var(--x)}
+.blackwake .bw-mobile [data-pad=jump]{right:.6%;bottom:calc(11% + var(--btn))}
+.blackwake .bw-mobile [data-pad=roll]{right:.6%;bottom:4%}
+.blackwake .bw-mobile [data-pad=skill]{right:calc(2.7 * var(--btn));bottom:4%}
+.blackwake .bw-mobile [data-pad=use]{right:calc(2.7 * var(--btn));bottom:calc(6% + var(--btn))}
+.blackwake .bw-mobile [data-pad=reload]{right:1%;bottom:calc(13% + 2 * var(--btn))}
+.blackwake .bw-mobile [data-wake=view]{right:var(--x);top:calc(var(--y) + 3.4em);border-radius:2em;height:2.5em}
+.blackwake.bw-touch .bw-mag{right:calc(var(--x) + 6.5em);top:var(--y);bottom:auto;font-size:.8em}
+.blackwake.bw-touch .bw-health{width:9.8em;font-size:.8em;bottom:1%;display:flex;gap:5px;width:24%;align-items:center}
+.blackwake.bw-touch .bw-health :is(b,span){white-space:nowrap}
+.blackwake.bw-touch .bw-field aside{bottom:4%;max-width:44%;font-size:.88em}
+@media(max-height:560px),(max-width:780px){
+  #gull-quay.blackwake{font-size:13px}
+  .blackwake .bw-sheet{width:min(48em,73vw);padding:3vh 0 3vh max(3vw,env(safe-area-inset-left))}
+  .blackwake .bw-shade{background:linear-gradient(90deg,#061422fa,#061422dc 55%,transparent)}
+  .blackwake .bw-sheet p{margin:.7em 0;max-width:38em;font-size:1em}
+  .blackwake .bw-path,.blackwake .bw-relic{margin:.7em 0;padding:.35em 0}
+  .blackwake .bw-sheet :is(footer,.bw-links){margin-top:.65em;padding-top:0}
+  .blackwake .bw-sheet h3{font-size:1.22em}
+  .blackwake .bw-field{font-size:12px;--y:2.7vh}
+  .blackwake .bw-goal{width:31%;padding:.25em .45em}
+  .blackwake .bw-goal strong,.blackwake .bw-boss{font-size:1em}
+  .blackwake .bw-field aside{bottom:13%;max-width:46%}
+  .blackwake .bw-keys{max-width:49%}
+}
+@media(max-width:620px){
+  .blackwake .bw-sheet{width:92%}
+  .blackwake .bw-shade{background:#031220dc}
+  .blackwake .bw-path{flex-wrap:wrap}
+  .blackwake .bw-goal div{display:none}
+}
+.blackwake .bw-scope{inset:0;background:radial-gradient(circle closest-side,#0000 77%,#090c0f70 85%,#080b0d 87%);pointer-events:none}
+.blackwake .bw-scope:before,.blackwake .bw-scope:after{content:"";position:absolute;background:#0b1115}
+.blackwake .bw-scope:before{left:50%;top:7%;height:86%;width:1px}
+.blackwake .bw-scope:after{top:50%;left:7%;width:86%;height:1px}
+.blackwake .bw-stamina{height:3px;background:#0b1722;margin-bottom:.25em}
+.blackwake .bw-stamina em{background:#d9edfa}
+.blackwake .bw-infantry .bw-health{width:15em}
+.blackwake .bw-infantry .bw-mag div{font-size:.82em}
+.blackwake .bw-field:not(.bw-infantry) .bw-stamina,.blackwake .bw-infantry .bw-keys{display:none}
+.blackwake:not(.bw-touch) .bw-infantry aside{bottom:clamp(104px,16vh,137px);max-width:48%}
+.blackwake.bw-touch .bw-infantry .bw-corner{display:none}
+.blackwake.bw-touch .bw-infantry .bw-health{top:max(6px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));bottom:auto;width:23%;display:block;font-size:11px;line-height:1.05}
+.blackwake.bw-touch .bw-infantry .bw-health i{height:3px;margin:2px 0}
+.blackwake.bw-touch .bw-infantry .bw-health span{display:block;overflow:hidden;text-overflow:ellipsis}
+.blackwake.bw-touch .bw-infantry .bw-mag{top:calc(48px + env(safe-area-inset-top));right:calc(62px + env(safe-area-inset-right));font-size:11px;line-height:1.15}
+.blackwake.bw-touch .bw-infantry .bw-goal{left:26%;top:1.3%;width:42%;text-align:center;border:0;background:none}
+.blackwake.bw-touch .bw-infantry .bw-goal div{display:none}
+.blackwake.bw-touch .bw-infantry .bw-boss{top:44px;left:30%;width:35%}
+.blackwake.bw-touch .bw-infantry aside{max-width:35%;bottom:17%;font-size:11px}
+.blackwake.bw-touch .bw-infantry output{max-width:37%;top:57%}
+.blackwake .bw-alarm:not(:empty){display:inline-block;font-weight:700;color:#ffcca3;background:#581508c7;padding:.05em .45em;margin-top:.3em;font-size:.87em}
+.blackwake:not(.bw-touch) .bw-infantry aside{bottom:clamp(125px,18vh,155px)}

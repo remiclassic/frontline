@@ -1,0 +1,172 @@
+/* The same controls fit the Armory column and the wider field-kit dialog. */
+#ui #modalBox[data-page=abilities]{width:min(760px,96vw)}
+#ui #modalBox[data-page=abilities] .rack-open{margin:0}
+@media(min-width:460px){
+  #ui #modalBox[data-page=abilities]{display:grid;grid-template-columns:minmax(0,1fr)}
+  .touch #ui #modalBox[data-page=abilities]{display:grid;align-content:start;gap:0}
+  #ui #modalBox[data-page=abilities] :is(.rack-open,.ability-picker){grid-area:2 / 1}
+  #ui #modalBox[data-page=abilities] .rack-open{place-self:start;z-index:1}
+  #ui #modalBox[data-page=abilities] .ap-head{margin:0 0 .6em;min-height:36px;padding-left:115px}
+}
+#ui #modalBox[data-page=kits] .rack-open{flex-wrap:wrap}
+#ui #modalBox[data-page=kits] .rack-open>span{flex:auto}
+#warcamp #wc-panel:has(.ability-picker){padding:0 var(--pad) var(--pad)}
+#warcamp #wc-panel:has(.ability-picker) :is(.wc-speech,[data-camp="works:craft"]){display:none}
+#warcamp .wc-fitting .wc-armory-tabs button{padding:.7em .24em}
+@media(max-width:980px){
+  #warcamp .wc-fitting .wc-armory-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  #warcamp .wc-armory-tabs button{font-size:.91em}
+  #warcamp .wc-armory-tabs .ap-extra{display:none}
+}
+@media(max-width:625px) and (orientation:landscape){
+  #warcamp .wc-fitting .wc-armory-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.ability-picker{
+  --ap-gold:#ffda90;--ap-cool:#a8ddd4;
+  container-type:inline-size;color:#f4ebda;font:500 14px/1.35 var(--font);text-align:left;
+}
+.ability-picker .ap-head{display:flex;justify-content:space-between;align-items:center;margin:.65em 0}
+.ability-picker .ap-head strong{font:700 1.2em/1.15 var(--royal-heading);color:var(--ap-gold)}
+.ability-picker :is(.ap-pins,.ap-options){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+:is(#ui,#warcamp) .ability-picker button{
+  display:flex;min-width:0;align-items:center;justify-content:center;gap:.45em;cursor:pointer;
+  font:600 .92em/1.15 var(--font);text-align:center;color:inherit;letter-spacing:normal;
+  padding:.6em .5em;border-radius:6px;border:1px solid #615950;
+  background:var(--royal-tile);box-shadow:var(--royal-rim);
+}
+:is(#ui,#warcamp) .ability-picker button svg,.ability-picker .ap-fixed svg{
+  width:1.45em;height:1.45em;color:var(--ap-gold);flex:none;
+}
+:is(#ui,#warcamp) .ability-picker button:is(:hover,:focus-visible){border-color:var(--ap-gold);filter:brightness(1.2)}
+:is(#ui,#warcamp) .ability-picker button:focus-visible{outline:2px solid #fff3cc;outline-offset:2px}
+:is(#ui,#warcamp) .ability-picker .ap-head button{padding:.45em 1em;color:var(--ap-gold)}
+:is(#ui,#warcamp) .ability-picker .ap-pins button{
+  justify-content:flex-start;gap:.68em;padding:.6em .75em;text-align:left;
+  background:radial-gradient(ellipse at 50% 50%,#293542,#141920);
+}
+:is(#ui,#warcamp) .ability-picker .ap-pins svg{width:2em;height:2em}
+:is(#ui,#warcamp) .ability-picker .ap-pins small{
+  display:block;color:#e0c18c;margin:0 0 .2em;font:600 11px/1.1 var(--font);letter-spacing:.09em;text-transform:uppercase;
+}
+:is(#ui,#warcamp) .ability-picker button[aria-pressed=true]{
+  border-color:#ffcd75;color:#ffe5ac;box-shadow:inset 0 0 0 1px #ffcb6a55;
+  background:radial-gradient(ellipse at 50% 5%,#614522,#332315);
+}
+.ability-picker kbd{
+  font:600 12px/1.28 var(--font);min-width:1.5em;max-width:90%;padding:0 .27em;
+  color:#ffe6b9;text-align:center;background:#0a0e14;border-radius:4px;border:1px solid #aa936d8c;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.ability-picker .ap-pins kbd{flex:none;margin-left:auto;max-width:28%}
+.ability-picker .ap-fixed b{color:var(--ap-gold)}
+.ability-picker [role=status]{color:#e5d9c7;font-size:.93em;margin:.6em 0}
+.ability-picker .ap-options{margin-bottom:.8em}
+:is(#ui,#warcamp) .ability-picker .ap-options button:disabled{cursor:default;opacity:.76;filter:none;border-color:#564e42}
+.ability-picker .ap-locked{color:#ffdd98;font-size:.95em}
+:is(#ui,#warcamp) .ability-picker .ap-options button{
+  justify-content:flex-start;align-items:stretch;flex-direction:column;gap:.28em;
+  text-align:left;padding:.65em .7em;line-height:1.24;
+}
+.ability-picker .ap-title{display:flex;align-items:center;color:var(--ap-gold);gap:.45em;font-size:1.07em}
+.ability-picker .ap-time{display:block;color:var(--ap-cool);font:500 12px/1.25 var(--font);font-variant-numeric:tabular-nums}
+.ability-picker .ap-detail{font-weight:400;color:#f4ebda}
+.ability-picker .ap-options b{
+  margin-left:auto;min-width:1.28em;padding:.08em 0;border-radius:3px;text-shadow:none;
+  background:#dbb46f;color:#211706;font-size:.9em;text-align:center;
+}
+.ability-picker .ap-fixed{
+  display:flex;align-items:center;gap:.8em;padding:.74em .3em;
+  border-top:1px solid #997e4e8a;color:#ddd5c7;font-size:.96em;
+}
+.ability-picker .ap-fixed svg{width:2em;height:2em}
+.ability-picker .ap-fixed kbd{flex:none;margin-left:auto;max-width:24%}
+.ability-picker .ap-fixed .ap-time{margin:.2em 0}
+.ability-picker .ap-help{padding-top:.65em;border-top:1px solid #997e4e8a;font-size:.91em;color:#d7c9b7}
+.ability-picker .ap-trigger{display:block;color:#fff5dd;font:600 12px/1.32 var(--font);text-wrap:pretty}
+.ability-picker .ap-fixed .ap-trigger{margin-top:.3em}
+:is(#ui,#warcamp) .ability-picker .ap-mode{color:var(--ap-gold)}
+:is(#ui,#warcamp) .ability-picker .ap-trigger strong{
+  display:inline-block;padding:.12em .38em;margin-right:.18em;border-radius:3px;
+  font:700 10px/1.25 var(--font);letter-spacing:.05em;text-transform:uppercase;
+  color:#14312f;background:var(--ap-cool)
+}
+:is(#ui,#warcamp) .ability-picker .ap-trigger.manual strong{color:#232632;background:#d1d3da}
+/* Keep both slots in reach while scrolling the power list. On short phones
+   the field-kit heading stays fixed and the Armory heading scrolls away. */
+@media(max-height:530px) and (min-width:560px) and (orientation:landscape){
+  .touch .ability-picker .ap-pins{
+    position:sticky;top:4px;z-index:2;background:#10151d;box-shadow:0 0 0 4px #10151d;
+  }
+  .touch #ui #modalBox[data-page=abilities] .ap-pins{top:55px}
+  .touch #ui #modalBox[data-page=abilities]{scroll-padding-top:110px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .touch .ability-picker [role=status]{margin:.38em 0}
+  .touch :is(#ui,#warcamp) .ability-picker .ap-pins button{min-height:44px;padding-block:.4em}
+}
+@container(min-width:510px){
+  .ability-picker .ap-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container(min-width:510px) and (max-width:610px){
+  .touch .ability-picker .ap-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container(max-width:405px){
+  :is(#ui,#warcamp) .ability-picker :is(.ap-options,.ap-pins) button{font-size:12px;padding:.62em .5em}
+  .ability-picker :is(.ap-pins,.ap-options){gap:5px}
+  .ability-picker [role=status]{min-height:2.65em}
+  .ability-picker .ap-title{gap:.3em}
+}
+@container(max-width:310px){
+  .ability-picker .ap-options{grid-template-columns:1fr}
+  :is(#ui,#warcamp) .ability-picker .ap-pins button{flex-wrap:wrap;gap:.35em}
+  :is(#ui,#warcamp) .ability-picker .ap-pins svg{display:none}
+}
+
+/* Short, looping illustrations stay legible as a still when motion is off. */
+:is(#ui,#warcamp) .ability-picker :is(.ap-pins,.ap-options) svg{color:var(--flare)}
+:is(#ui,#warcamp) .ability-picker .ap-options button{
+  --period:3.2s;
+  padding-top:4px;
+}
+:is(#ui,#warcamp) .ability-picker .ap-options button:is([aria-pressed=true],:hover,:active,:focus-visible){
+  --period:1.85s;
+}
+:is(#ui,#warcamp) .ability-picker .ap-options svg.ap-preview{
+  display:block;width:100%;height:clamp(38px,7vh,48px);pointer-events:none;
+  border-radius:4px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(ellipse at 50% 75%,color-mix(in srgb,var(--flare) 28%,transparent),transparent 73%),#070e1d;
+  box-shadow:inset 0 -1px color-mix(in srgb,var(--flare) 32%,transparent);
+}
+.ap-preview .ap-burst{opacity:0}
+.ap-preview .ap-fade{opacity:.55}
+.ap-preview .ap-offset{--delay:-1.45s}
+.ability-picker .ap-title{color:color-mix(in srgb,var(--flare) 72%,white)}
+.ability-picker .ap-fixed svg{filter:drop-shadow(0 0 5px #ffcb6280)}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.calm) .ap-preview{
+    .ap-stars{animation:ap-stars var(--period) ease-in-out infinite alternate}
+    .ap-wave{transform-origin:77px 34px;animation:ap-wave var(--period) ease-out var(--delay,-.7s) infinite}
+    .ap-ward{transform-origin:77px 22px;animation:ap-ward var(--period) ease-in-out infinite}
+    .ap-thorns,.ap-root{transform-origin:77px 36px;animation:ap-grow var(--period) ease-in-out infinite}
+    .ap-blip{animation:ap-stars var(--period) ease-in-out -.5s infinite}
+    .ap-jump{animation:ap-jump var(--period) ease-in-out infinite}
+    .ap-rush{transform-origin:77px 36px;animation:ap-grow var(--period) ease-in-out -.3s infinite}
+    .ap-rise{animation:ap-rise var(--period) ease-in-out var(--delay,-.5s) infinite}
+    .ap-fade{animation:ap-fade var(--period) ease-in-out infinite}
+    .ap-wisp{animation:ap-wisp var(--period) ease-in-out infinite alternate}
+    .ap-leaf{animation:ap-leaf var(--period) ease-in-out var(--delay,-.8s) infinite}
+  }
+  body:not(.calm) .ap-options button:is(:hover,:active,:focus-visible,[aria-pressed=true]) .ap-burst{
+    transform-origin:77px 21px;animation:ap-burst .65s ease-out;
+  }
+}
+@keyframes ap-stars{0%,100%{opacity:.24;transform:translateY(3px)}50%{opacity:1;transform:translateY(-3px)}}
+@keyframes ap-wave{from{opacity:.98;transform:scale(.24)}to{opacity:0;transform:scale(1.18)}}
+@keyframes ap-ward{0%,100%{transform:scale(.85);opacity:.7}48%{transform:scale(1.04);opacity:1}}
+@keyframes ap-grow{0%,100%{transform:scale(.76,.34);opacity:.62}32%,72%{transform:scale(1);opacity:1}}
+@keyframes ap-jump{0%,76%,100%{transform:translateY(0)}31%,44%{transform:translateY(-6px)}}
+@keyframes ap-rise{from{transform:translateY(10px);opacity:0}28%,65%{opacity:1}to{transform:translateY(-15px);opacity:0}}
+@keyframes ap-fade{0%,100%{opacity:.96}40%,68%{opacity:.16;transform:translateX(3px)}}
+@keyframes ap-wisp{from{transform:translate(-8px,4px)}to{transform:translate(10px,-3px)}}
+@keyframes ap-leaf{from{transform:translate(-11px,4px) rotate(-15deg);opacity:0}25%,75%{opacity:1}to{transform:translate(12px,-8px) rotate(85deg);opacity:0}}
+@keyframes ap-burst{from{transform:scale(.45);opacity:.8}to{transform:scale(3.6,1.7);opacity:0}}

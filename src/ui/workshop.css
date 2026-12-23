@@ -1,0 +1,153 @@
+/* Warcamp guild ledger, mounted in the common modal. */
+#ui #modalBox[data-page=workshop]{
+  width:min(1060px,96vw);height:auto;max-height:94dvh;overflow:auto;display:block;
+  padding:0;
+  overscroll-behavior:contain;
+}
+#ui .ws {
+  --soft:#d4cbbe;--ink:#10141b;
+  font:15px/1.3 var(--font);
+  --backdrop:url(/warcamp/ledger.webp);
+  padding:6px;text-align:left
+}
+#ui .ws *{box-sizing:border-box}
+#ui .ws :is(button,select){font:inherit;color:inherit;letter-spacing:inherit;text-align:left;cursor:pointer;border:1px solid transparent;background:transparent;padding:0;margin:0;border-radius:6px;transition:filter .12s,border-color .12s}
+#ui .ws :is(button,select):focus-visible{outline:2px solid #ffd78b;outline-offset:-3px}
+#ui .ws button:not(:disabled):hover{background-color:#e9b56218;border-color:var(--gold);filter:brightness(1.1)}
+#ui .ws button:disabled{opacity:.52;cursor:default}
+#ui .ws strong,#ui .ws b{font-weight:650}
+#ui .ws :is(small,em){font-size:12px;color:var(--soft);font-style:normal;display:block;line-height:1.35}
+#ui .ws p{color:#e6ddca;margin:0 0 12px;line-height:1.4;font:inherit}
+#ui .ws header,#ui .ws nav,#ui .ws :is(.wsFilters,.wsHero,.wsMat,.wsEntry,.wsLabel,.wsBottom,.wsRow){display:flex;align-items:center;gap:12px}
+#ui .ws header{padding:13px 22px;gap:16px;margin:0;height:auto;min-height:0;position:relative;isolation:isolate}
+#ui .ws header::before{
+  content:"";position:absolute;inset:0 35%;z-index:-1;
+  background:var(--backdrop) right 48% / 130% auto no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 45% 60%,transparent);
+  opacity:.52;
+}
+@media(max-width:880px){#ui .ws header::before{display:none}}
+#ui .ws header>svg{width:51px;height:51px;padding:5px;border:1px solid #bd9d69;background:#7e3926;clip-path:polygon(0 0,100% 0,93% 81%,50% 100%,7% 81%)}
+#ui .ws header>div:nth-child(2){flex:1}
+#ui .ws :is(h2,h3){font:700 clamp(25px,2.35vw,34px)/1.07 var(--royal-heading);margin:0;display:block;letter-spacing:-.02em;color:var(--royal-text);border:none;padding:0;text-transform:none}
+#ui .ws :is(header small,.wsLabel,.wsHero small,.wsTrips>div>small){font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:.16em;color:var(--gold);margin-bottom:4px}
+#ui .ws .wsStatus{min-width:120px;border-left:1px solid var(--line);padding-left:18px;font-size:14px}
+#ui .ws button.wsClose{font-size:25px}
+#ui .ws nav{flex-direction:row;flex-wrap:nowrap;justify-content:flex-start;margin:0;width:100%;height:auto;min-height:0;padding:0 18px;overflow-x:auto;scrollbar-width:thin}
+#ui .ws nav button{padding:12px 16px;font-weight:650;white-space:nowrap;flex:none}
+#ui .ws nav button[aria-pressed=true]{font-weight:700}
+#ui .wsBody{padding:15px 22px}
+#ui .ws .wsFilters{gap:6px;flex-wrap:wrap;margin-bottom:13px}
+#ui .wsTables{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em;margin:.7em .8em 0}
+#ui .wsTables button{font-weight:650;color:#ffdf9e;background:var(--royal-tile);border:1px solid #986834;text-align:center;padding:.56em .2em}
+@media(max-width:560px){#ui .wsTables{margin-inline:0;font-size:13px}#ui .wsTables small{display:none}}
+#ui .ws .wsFilters button,#ui .ws select{border:1px solid var(--line);padding:6px 13px;background:var(--royal-tile);color:var(--royal-text);font-size:14px}
+#ui .ws select{background:var(--field);color-scheme:dark}
+#ui .wsBook{display:grid;grid-template-columns:minmax(242px,34%) minmax(0,1fr);gap:22px}
+#ui .wsList{position:relative;overflow:auto;height:clamp(335px,52dvh,475px);scrollbar-color:#94774d var(--ink);scrollbar-width:thin;padding-right:5px}
+#ui .wsIcon{width:36px;height:36px;flex-shrink:0;filter:drop-shadow(1px 2px 2px #08090966)}
+#ui .ws .wsEntry{padding:10px 12px;gap:12px;min-height:59px;background:var(--royal-tile);border:1px solid #5c5a5678;box-shadow:inset 0 1px #ffffff10,0 2px 3px #0006;width:100%;font-weight:600}
+#ui .ws .wsList .wsEntry{margin-bottom:5px}
+#ui .ws .wsEntry[aria-pressed=true] span {color:var(--royal-text)}
+#ui .ws .wsEntry span{flex:1}
+#ui .ws .wsEntry small{font-weight:500;margin-top:2px}
+#ui .ws .wsEntry em{color:#a9d8ad}
+#ui .wsDetail{display:flex;flex-direction:column;gap:8px;min-width:0}
+#ui .ws .wsHero{background:radial-gradient(ellipse at 12% 50%,color-mix(in srgb,var(--gem) 17%,transparent),transparent 62%),var(--royal-tile);border:1px solid var(--line);padding:10px 14px;position:relative;gap:20px;min-height:120px;border-radius:9px}
+#ui .ws .wsHero small{color:var(--gem)}
+#ui .ws .wsHero p{margin:7px 0 0;font-size:14px}
+#ui .wsBenefits>div{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;font-size:14px;color:var(--soft);padding:8px 12px;border-left:3px solid #a68a5a45}
+#ui .wsBenefits>div.wsNext{color:#ffe1a4;border-color:#dcac5c;background:#d8a65110}
+#ui .wsBenefits>div.wsActive{color:#b2e6bc;border-color:#88bc8f;background:#81c28512}
+#ui .wsBenefits small{color:inherit;font-weight:650}
+#ui .ws .wsPreview{margin-right:auto}
+#ui .wsMedal{width:108px;height:108px;position:relative;flex:none;border:1px solid color-mix(in srgb,var(--gem) 38%,transparent);border-radius:50%;background:repeating-conic-gradient(#e5c5760b 0deg 9deg,transparent 9deg 18deg),radial-gradient(closest-side,#090d12,#10172188);display:grid;place-items:center}
+#ui .wsMedal:before{content:"";position:absolute;inset:5px;border:1px dashed #edd8a149;border-radius:50%}
+#ui .wsMedal .wsIcon{width:87%;height:87%;filter:drop-shadow(0 3px 4px #0204048c)}
+#ui .ws .wsLabel{margin:4px 0 0;justify-content:space-between}
+#ui .wsLabel span{font-size:12px;color:var(--soft);text-transform:none;letter-spacing:normal;font-weight:500}
+#ui .ws .wsMat{padding:6px 10px;gap:12px;border-bottom:1px solid var(--line);width:100%;border-radius:0;font-size:15px}
+#ui .ws .wsMat .wsIcon{width:30px;height:30px}
+#ui .wsMat span{flex:1}
+#ui .wsMat b{font-variant-numeric:tabular-nums}
+#ui .wsMat .met{color:#a6dfab}
+#ui .wsMat .short{color:#f3ab90}
+#ui .wsMat i{font:22px Georgia;color:var(--gold)}
+#ui .ws .wsBottom{justify-content:flex-end;margin-top:auto;padding-top:6px;color:#e4bea3;flex-wrap:wrap;font-size:14px}
+#ui .ws button.wsGold{background:var(--royal-tile);color:var(--soft);font-size:15px;text-align:center;font-weight:750;padding:11px 20px;min-width:165px;border:1px solid var(--line)}
+#ui .ws button.wsGold:enabled:hover{filter:brightness(1.14)}
+#ui .ws .wsLink{color:#f2cc84;padding:9px 12px;border-color:#bea67569;font-weight:600}
+#ui .ws footer{font-size:13px;color:#dec9a3;border-top:1px solid var(--line);padding:10px 22px;background:#080d1580;margin:0;height:auto;min-height:0}
+#ui .ws .wsTrack{color:#f3d193;font-weight:650}
+#ui .ws .wsPlace{display:grid;grid-template-columns:42px 155px 1fr 85px 85px;align-items:center;gap:12px;padding:11px 13px;background:var(--royal-tile);border-radius:6px;margin-bottom:6px;border:1px solid var(--line)}
+#ui .wsGoods{font-size:14px}
+#ui .ws .wsTravel,#ui .ws .wsSkill{background:var(--royal-tile);border:1px solid #bea6754f;padding:9px;text-align:center;color:#f3d193}
+#ui .ws .wsStock,#ui .wsTrips,#ui .wsShip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#ui .ws .wsSkill{text-align:left;padding:13px;color:#e9ddc1;font-size:13px}
+#ui .ws .wsSkill strong{font-size:16px}
+#ui .ws .wsSkill small{float:right}
+#ui .ws .wsSkill progress{display:block;width:100%;height:9px;accent-color:#e0b468;margin:9px 0}
+#ui .ws .wsRow{justify-content:space-between;margin:0 0 8px;flex-wrap:wrap}
+#ui .ws .wsRow p{margin:0}
+#ui .wsTrips{margin:0 0 18px}
+#ui .wsTrips>div{padding:13px;border:1px solid var(--line);background:var(--royal-tile);border-radius:8px;display:flex;flex-direction:column}
+#ui .wsTrips>div>.wsIcon{align-self:center;width:62px;height:62px;margin-bottom:7px}
+#ui .wsTrips strong{font:700 21px var(--royal-heading)}
+#ui .wsTrips p{font-size:13px;flex:1;margin:4px 0}
+#ui .ws .wsTrips .wsGold{margin:10px 0 0}
+#ui .ws .wsTrips .wsMat{font-size:14px;padding:6px 3px;gap:6px}
+#ui .wsTrips .wsMat small{display:none}
+#ui .wsShip{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:940px),(max-height:710px){
+ #ui .ws{font-size:14px}
+ #ui .ws header{padding:7px 12px}
+ #ui .ws nav button{padding:9px 11px}
+ #ui .ws .wsHero{min-height:85px;padding:8px;gap:12px}
+ #ui .wsMedal{width:73px;height:73px}
+ #ui .ws .wsBody{padding:10px 12px}
+ #ui .ws .wsMat{padding:4px 6px;font-size:14px}
+ #ui .ws .wsBook{gap:12px}
+ #ui .ws .wsPlace{grid-template-columns:32px 120px 1fr 60px 60px;padding:8px;gap:8px}
+ #ui .ws .wsStock{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #ui .ws .wsEntry{min-height:48px;padding:7px;gap:8px;font-size:14px}
+}
+@media(max-width:760px){
+ #ui .ws header{gap:8px}
+ #ui .ws .wsStatus{display:none}
+ #ui .ws nav{padding:0 5px;flex-wrap:wrap}
+ #ui .ws nav button{flex:auto;text-align:center;padding:9px 7px;font-size:13px}
+ #ui .ws .wsPlace{grid-template-columns:30px 1fr 64px 64px}
+ #ui .ws .wsPlace .wsGoods{grid-area:2/1/3/-1}
+ #ui .wsTrips,#ui .ws .wsStock,#ui .wsBook{grid-template-columns:1fr}
+ #ui .wsShip{grid-template-columns:1fr 1fr}
+ #ui .wsList{display:flex;gap:6px;height:auto;overflow-x:auto}
+ #ui .wsList .wsEntry{flex:0 0 163px}
+ #ui .wsList .wsEntry em{display:none}
+ #ui .ws .wsHero p{font-size:13px}
+ #ui .ws .wsFilters button{padding:6px 8px}
+ #ui .ws .wsBottom{gap:5px}
+ #ui .ws .wsLabel{font-size:10px}
+ #ui .ws .wsLabel span{font-size:10px}
+}
+@media(max-height:500px){
+ #ui #modalBox[data-page=workshop]{max-height:98dvh}
+ #ui .ws header{padding:3px 12px}
+ #ui .ws header>svg{width:30px;height:30px}
+ #ui .ws header>div:nth-child(2) small,#ui .ws .wsMat small{display:none}
+ #ui .ws .wsStatus{font-size:12px}
+ #ui .ws .wsStatus small{display:inline-block;margin:0 6px 0 0;font-size:9px}
+ #ui .ws .wsBody{padding:6px 10px}
+ #ui .ws .wsFilters{margin-bottom:5px}
+ #ui .ws .wsHero{min-height:64px;padding:4px 10px}
+ #ui .wsMedal{width:60px;height:60px}
+ #ui .ws .wsHero p{font-size:12px;margin-top:2px}
+ #ui .ws .wsHero h3,#ui .ws h2{font-size:20px}
+ #ui .ws .wsDetail{gap:3px}
+ #ui .wsList{height:264px}
+ #ui .ws .wsMat .wsIcon{width:22px;height:22px}
+ #ui .ws .wsMat{padding:2px 5px}
+ #ui .ws .wsBottom{padding:0}
+ #ui .ws nav button,#ui .ws .wsFilters button,#ui .ws .wsGold,#ui .ws .wsLink{padding:5px 10px}
+ #ui .ws footer{padding:5px 10px}
+}
+@media(max-height:500px) and (max-width:760px){#ui .wsList{height:auto}}

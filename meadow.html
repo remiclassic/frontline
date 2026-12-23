@@ -1,0 +1,110 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frontline · Valen meadow study</title>
+<style>
+body{margin:0;background:#afcbd0;color:ivory;font:15px system-ui}canvas{display:block}
+aside{position:absolute;bottom:4%;left:3%;padding:18px;background:#142923e8;border:1px solid #eed49866;border-radius:8px;max-width:80vw}
+small{letter-spacing:3px;color:#f1d898}h1{font:28px Georgia;margin:6px 0 14px}
+button{font:inherit;background:transparent;color:inherit;border:1px solid #ffffff55;border-radius:4px;padding:7px 11px;cursor:pointer}
+button[aria-pressed=true]{background:#efd59c;color:#182923}label{display:flex;align-items:center;gap:12px;margin-top:14px}input{accent-color:#efd59c;flex:1}
+</style>
+<aside><small>FRONTLINE / VALEN</small><h1>Meadow study</h1>
+<button>Short turf</button> <button>Wind meadow</button> <button>Gold tips</button>
+<label>Wind <input type="range" min="0" max="2" step=".05" value="1"></label>
+<label>Eye height <input type="range" min=".7" max="6" step=".1" value="1.7"></label></aside>
+<script type="module">
+import * as T from 'three'
+const renderer=new T.WebGLRenderer({antialias:true})
+document.body.append(renderer.domElement)
+const scene=new T.Scene(), camera=new T.PerspectiveCamera(54,1,.04,100)
+scene.background=new T.Color(0xcbe0da)
+scene.fog=new T.FogExp2(0xcbe0da,.044)
+function resize(){
+  renderer.setSize(innerWidth,innerHeight)
+  camera.aspect=innerWidth/innerHeight
+  camera.updateProjectionMatrix()
+}
+resize()
+window.onresize=resize
+let seed=37
+const rand=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+const {sin,cos}=Math
+const height=(x,z)=>.52*sin(.39*x+.2*z)+.35*cos(.61*z)+.018*x*x+.056*z
+const trail=z=>1.9*sin(.45*z)+.5
+const patch=(x,z)=>.5+.22*sin(x*1.5+sin(z*2))+.18*cos(z*1.7+x*.7)+.1*sin(4*x-3*z)
+const ground=new T.PlaneGeometry(60,52,480,416).rotateX(-Math.PI/2).translate(0,0,-13)
+const p=ground.attributes.position, colors=[]
+for(let i=0;i<p.count;i++){
+  const x=p.getX(i),z=p.getZ(i)
+  p.setY(i,height(x,z))
+  const c=new T.Color(0x477344).lerp(new T.Color(0x9ea64b),patch(x,z))
+  c.lerp(new T.Color(0xbf985f),T.MathUtils.smoothstep(1.05+rand()*.18-Math.abs(x-trail(z)),0,.56))
+  colors.push(...c.multiplyScalar(.86+.2*rand()).toArray())
+}
+ground.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+scene.add(new T.Mesh(ground,new T.MeshBasicMaterial({vertexColors:true})))
+const blade=new T.BufferGeometry()
+blade.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,-.54,.56,0,.54,.56,0,0,1,0],3))
+blade.setIndex([0,1,2,2,1,3,2,3,4])
+const time={value:0}, breeze={value:1}
+const material=new T.MeshBasicMaterial({side:T.DoubleSide})
+material.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,{time,breeze})
+  s.vertexShader='uniform float time,breeze;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    vec3 transformed=position;
+    vec2 root=instanceMatrix[3].xz;
+    float phase=root.x*1.3+root.y*.64+sin(root.y*1.6)-time*2.2;
+    float wave=sin(phase)*.5+.5;
+    float t=position.y;
+    float lean=.24+breeze*(.52*wave+.09*sin(phase*3.+root.x*4.));
+    vec3 offset=vec3(lean,-.18*lean*lean,.14)*instanceMatrix[1].y*t*t;
+    transformed+=transpose(mat3(instanceMatrix))*offset/vec3(
+      dot(instanceMatrix[0],instanceMatrix[0]),dot(instanceMatrix[1],instanceMatrix[1]),1.);
+    vColor.rgb*=mix(vec3(.29,.44,.41),vec3(1.46,1.36,1.04),t);
+    vColor.rgb+=vec3(.22,.16,.045)*wave*wave*t*breeze;
+  `)
+}
+const grass=new T.InstancedMesh(blade,material,240000)
+grass.frustumCulled=false
+scene.add(grass)
+const pose=new T.Object3D()
+function sow(mode){
+  seed=54
+  let count=0
+  for(let i=0;i<30000;i++){
+    const cx=rand()*30-15,cz=10-rand()*34
+    if(Math.abs(cx)>2+(9-cz)*1.2)continue
+    const lush=patch(cx,cz)
+    for(let j=0;j<8;j++){
+      const x=cx+rand()*.46,z=cz+rand()*.46
+      const edge=T.MathUtils.smoothstep(Math.abs(x-trail(z))+rand()*.28,.78,1.62)
+      if(!edge)continue
+      const h=(.22+.36*lush)*(.55+rand()*.66)*edge*[.46,1,1.28][mode]
+      pose.position.set(x,height(x,z)-.035,z)
+      pose.rotation.y=rand()*Math.PI
+      pose.scale.set(.022+rand()*.038,h,1)
+      pose.updateMatrix()
+      grass.setMatrixAt(count,pose.matrix)
+      const color=new T.Color(0x377559).lerp(new T.Color(mode===2?0xe8b84a:0xbace50),lush)
+      grass.setColorAt(count++,color.multiplyScalar(.73+.45*rand()))
+    }
+  }
+  grass.count=count
+  grass.instanceMatrix.needsUpdate=grass.instanceColor.needsUpdate=true
+}
+const buttons=[...document.querySelectorAll('button')]
+buttons.forEach((b,i)=>b.onclick=()=>{
+  buttons.forEach(el=>el.setAttribute('aria-pressed',el===b))
+  sow(i)
+})
+buttons[1].click()
+const [wind,eye]=document.querySelectorAll('input')
+renderer.setAnimationLoop(ms=>{
+  time.value=ms*.001
+  breeze.value=+wind.value
+  camera.position.set(0,height(0,9)+Number(eye.value),9)
+  camera.lookAt(0,.35,1)
+  renderer.render(scene,camera)
+})
+</script>

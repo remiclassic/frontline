@@ -1,0 +1,78 @@
+body:has(#captain-creator[open]) :is(#ui,#warcamp){visibility:hidden}
+
+ #captain-creator.cs-roster:is([open],[data-exiting]) {
+  --size:clamp(13px,min(1.12vw,1.93dvh),21px);
+  --gap:clamp(4px,.62dvh,8px);
+  --display:400 clamp(14px,min(1.25vw,2.1dvh),24px)/1.15 IronPoster,sans-serif;
+  font-size:var(--size)!important;
+  & [hidden]{display:none!important}
+  & .cs-brand{position:absolute}
+  & .cs-stage canvas{touch-action:none}
+  & .cs-stage canvas:active{cursor:grabbing}
+  &.naming .cs-cycle{justify-content:center;width:65%}
+  &.naming output{font-size:clamp(13px,1.55vw,26px)}
+  & form{position:absolute;z-index:2;left:var(--start);top:17.5%;bottom:2.8%;width:var(--panel);margin:0;padding:0}
+  & .cc-paper,& form section{display:flex;flex-direction:column;gap:var(--gap);height:100%;min-height:0}
+  & form section{flex:1}
+  & form *{box-sizing:border-box}
+  & .cc-steps{display:flex;align-items:center;gap:.8em;text-transform:uppercase;letter-spacing:.12em;font-weight:800;font-size:.95em}
+  & .cc-steps i{height:2px;background:var(--navy);flex:1}
+  &:not(.naming) .cc-steps span:first-child,&.naming .cc-steps span:last-child{color:#ac2a12}
+  & form h1{font:400 min(3.92vw,6.3dvh)/1.2 IronPoster,sans-serif!important;display:flex;align-items:center;gap:.28em;text-transform:uppercase;margin:0;color:inherit;letter-spacing:-.02em}
+  & form h1:before{content:"";background:var(--stripe);width:.75em;height:.86em;transform:skew(-18deg);margin-left:.13em}
+  & form button{cursor:pointer;background:transparent;color:var(--navy);font:650 1em/1.2 'Segoe UI',sans-serif;border:1.5px solid var(--navy);padding:.36em .55em;min-height:0!important;min-width:0;transition:background-color .14s,translate .14s}
+  & form button:hover:not(:disabled){background-color:#c3371917;translate:0 -1px}
+  & form button:disabled{opacity:.52;cursor:not-allowed}
+  & form :is(button,input):focus-visible{outline:3px solid #dd7815!important;outline-offset:-3px!important}
+  & form button[aria-pressed=true]{background:var(--navy);color:var(--cream)}
+  & nav{flex-direction:row;position:static;margin:0;padding:0;width:100%;background:none;align-items:stretch}& nav,& .cc-tools,& .cc-actions{display:flex;gap:.32em;flex:none}
+  & .cc-actions button{flex:1;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);border:0;font:var(--display);text-transform:uppercase;padding:.5em .12em;background:var(--ink);color:var(--cream)}
+  & .cc-actions button.cc-gold{background:url(/print/first/vermilion.webp) var(--red)}
+  & .cc-actions button{font-size:1.32em;padding:.54em .15em;clip-path:polygon(8px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%,0 8px)}
+  & .cc-actions button.cc-gold{flex:1.75;font-size:1.47em;padding:.42em .75em}
+  & #cc-options,& #cc-register{overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin;scrollbar-color:var(--navy) transparent;padding:0 .24em .25em}
+  & #cc-options{flex:1;border-bottom:1px solid var(--navy)}
+  & .cc-row,& .cc-gender,& .cc-slot,& .cc-detail{display:flex;align-items:center;gap:.55em}
+  & .cc-row{margin:4px 0}
+  & .cc-row b,& .cc-gender b,& .cc-slot b,& label{font-size:1.12em}
+  & .cc-row span,& .cc-slot span{flex:1;text-transform:capitalize}
+  & .cc-row span{color:#84361c;font-weight:600;text-align:right}
+  & [data-lock]{font-size:1em;padding:4px;width:32px;height:32px}
+  & .cc-detail{width:100%;justify-content:space-between;margin:4px 0 8px;padding:4px 8px;text-transform:capitalize;border-inline:0}
+  & .cc-detail span{font-weight:500;text-align:right}
+  & .cc-choices svg{width:2.3em;height:1.3em;display:block;margin:auto}
+  & .cc-gender{justify-content:space-between}
+  & .cc-slot{padding:.85em 0;border-bottom:1px solid var(--navy)}
+  & .cc-tools button{flex:1;font-size:.93em}
+  & .cc-tools button:last-child{flex:2}
+  & button[data-act=skip]{align-self:center;border:none;text-decoration:underline;text-underline-offset:.21em;font-size:.92em}
+  & form p{display:block;font:500 1em/1.35 'Segoe UI',sans-serif!important;letter-spacing:normal!important;width:auto!important;margin:.45em 0}
+  & .cc-clover{display:flex;align-items:center;gap:1em;border-block:2px solid var(--navy);padding:.65em 0}
+  & .cc-clover img{width:21%;filter:url(#cc-engraving);mix-blend-mode:multiply}
+  & #cc-name{border:2px solid var(--navy);background:#fff5dd99;color:var(--navy);font:600 1.35em 'Segoe UI';padding:.4em;width:100%}
+  & #cc-error:not(:empty){color:#a32310!important;font-weight:700!important}
+  & #cc-error:empty{display:none}
+  & #cc-register>*{flex:none}
+  & #cc-register .cc-actions{margin-top:auto}
+  @media(max-aspect-ratio:6/5){
+    & form{top:47%;bottom:2%}
+    & form h1{font-size:min(8vw,4.3dvh)!important}
+    & .cc-steps{font-size:.8em}
+    & .cc-clover{padding:.26em 0}
+    & form p{margin:.18em 0}
+    & .cc-actions button,& .cc-actions button.cc-gold{font-size:1.1em}
+    & .cc-tools button{padding-inline:.15em}
+
+  }
+  @media(max-height:600px) and (aspect-ratio > 6/5){
+    --gap:3px;
+    & form{top:17.6%;bottom:2%}
+    & .cc-steps{display:none}
+    & form h1{font-size:6.3dvh!important}
+    & .cc-tools button,& button[data-act=skip]{padding:.25em .16em}
+  }
+ }
+
+@media(max-height:600px) and (aspect-ratio > 6/5){#captain-creator.cs-roster:is([open],[data-exiting]) .cc-actions button,#captain-creator.cs-roster:is([open],[data-exiting]) .cc-actions button.cc-gold{font-size:13px;padding-block:.42em}}
+
+#captain-creator #cc-title:focus{outline:none}

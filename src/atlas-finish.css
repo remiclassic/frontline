@@ -1,0 +1,463 @@
+/* Each chapter has a different insignia and material. */
+section {
+  --trim: var(--gold);
+}
+.divider {
+  position: absolute;
+  top: 15px;
+  left: 4%;
+  width: 92%;
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  color: var(--trim);
+  pointer-events: none;
+}
+.divider svg {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.divider:before,
+.divider:after {
+  content: "";
+  height: 7px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, currentColor);
+  clip-path: polygon(0 42%, 97% 40%, 98% 0, 100% 50%, 98% 100%, 97% 60%, 0 58%);
+}
+.divider:after {
+  transform: scaleX(-1);
+}
+.frame {
+  position: relative;
+  min-width: 0;
+}
+#colossus {
+  background: linear-gradient(112deg, #101416 25%, #392923 120%);
+  --trim: #ffb469;
+}
+#colossus .frame {
+  padding: 9px;
+  background: repeating-linear-gradient(
+    135deg,
+    #a67947 0 7px,
+    #36281c 7px 14px
+  );
+  clip-path: polygon(
+    24px 0,
+    100% 0,
+    100% calc(100% - 24px),
+    calc(100% - 24px) 100%,
+    0 100%,
+    0 24px
+  );
+  overflow: hidden;
+}
+#colossus .shot {
+  border: 5px solid #181d1f;
+}
+#colossus .options {
+  border-left: 1px solid #bf8650;
+}
+#colossus .options span {
+  font:
+    900 20px Cinzel,
+    serif;
+}
+#world {
+  background: radial-gradient(ellipse at 14% 38%, #325552, #0a282a 75%);
+  --trim: #f6d494;
+}
+#world .scene {
+  outline: 1px solid #bd955a;
+  outline-offset: 6px;
+  border: 3px double #efd096;
+  margin: 8px 8px 34px;
+}
+#world article {
+  padding: 15px 0 0;
+  border-top: 1px solid var(--line);
+}
+#world article img {
+  clip-path: polygon(
+    12px 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    12px 100%,
+    0 calc(100% - 12px),
+    0 12px
+  );
+}
+#modes {
+  --trim: #9ad8da;
+  background:
+    linear-gradient(115deg, #081116 25%, transparent),
+    repeating-linear-gradient(120deg, #16303a 0 1px, #10242c 1px 28px);
+}
+#modes article {
+  padding: clamp(12px, 2vw, 38px);
+  background:
+    linear-gradient(var(--trim), var(--trim)) top left/56px 2px,
+    linear-gradient(var(--trim), var(--trim)) top left/2px 56px,
+    linear-gradient(var(--trim), var(--trim)) bottom right/56px 2px,
+    linear-gradient(var(--trim), var(--trim)) bottom right/2px 56px,
+    #09161aec;
+  background-repeat: no-repeat;
+}
+#modes .options button[aria-pressed="true"] {
+  background: linear-gradient(90deg, #98eeff25, transparent);
+  box-shadow: inset 3px 0 var(--trim);
+  color: var(--trim);
+}
+#modes .options button[aria-pressed="true"]:after {
+  content: "";
+  margin-left: auto;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid;
+  border-top: 2px solid;
+  transform: rotate(45deg);
+}
+#heroes {
+  --trim: #ffd590;
+  background:
+    radial-gradient(ellipse at 69% 55%, #18505390, #07181bee 73%),
+    url(/warcamp/campaign.webp) center/cover;
+}
+#heroes .split {
+  position: relative;
+  isolation: isolate;
+}
+#heroes .split:before {
+  content: "";
+  position: absolute;
+  right: 10%;
+  width: 35%;
+  aspect-ratio: 1;
+  border-radius: 100%;
+  outline: 2px dashed #efca7966;
+  outline-offset: 10px;
+  border: 1px solid #efca7999;
+  box-shadow:
+    0 0 70px #dfab4e33,
+    inset 0 0 60px #dfab4e24;
+  z-index: -1;
+}
+#heroes .portrait {
+  mask-image: radial-gradient(ellipse 39% 60%, #000 58%, transparent 90%);
+}
+#heroes h3 {
+  font-size: clamp(32px, 4vw, 70px);
+  margin-top: 0;
+}
+#heroes h3 small {
+  font:
+    700 15px "Segoe UI",
+    sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+#heroes button {
+  border: 1px solid #f3d7a248;
+  background: #0a181bbe;
+}
+#heroes button[aria-pressed="true"] {
+  box-shadow: inset 0 0 18px #eeb65366;
+  border-color: var(--gold);
+}
+#gear {
+  --trim: #e6b0d7;
+  background: radial-gradient(ellipse at 80% 50%, #412f44, #191824 72%);
+}
+#gear .frame {
+  padding: 12px;
+  border: 1px solid #f7c8f333;
+  background: linear-gradient(
+    135deg,
+    #ca8cbd66,
+    transparent 18% 82%,
+    #ca8cbd66
+  );
+}
+#gear .shot {
+  background: #10151e;
+  border: 1px solid #e8c7e44d;
+}
+#camp {
+  --trim: #ffca72;
+  background:
+    linear-gradient(#1b1215e8, #2e1912f2),
+    url(/atlas/plaza.webp) center/cover;
+}
+#camp .scene {
+  border: 4px double #ffc072;
+  outline: 1px solid #c690625c;
+  outline-offset: 5px;
+}
+#camp .scene img {
+  aspect-ratio: 2.16;
+}
+#camp .scene button:before {
+  border-radius: 50%;
+  background: #381e0c;
+  color: #fff;
+  box-shadow: 0 0 22px #ffa843;
+}
+#camp .scene button[aria-pressed="true"]:before {
+  background: var(--gold);
+}
+#camp article {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 5vw;
+}
+#trailers {
+  background: #080e14;
+  --trim: #f6e8bf;
+}
+.gallery {
+  padding: 24px 0;
+  position: relative;
+}
+.gallery:before,
+.gallery:after {
+  content: "";
+  height: 7px;
+  background: repeating-linear-gradient(
+    90deg,
+    #e8cd8d63 0 12px,
+    transparent 12px 22px
+  );
+  position: absolute;
+  inset: 0 0 auto;
+}
+.gallery:after {
+  top: auto;
+  bottom: 0;
+}
+.gallery button {
+  position: relative;
+  overflow: hidden;
+  align-self: start;
+}
+.gallery img {
+  border: 1px solid #d8c59952;
+}
+.gallery .movie:after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 24px);
+  top: calc(50% - 43px);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid #ffe09b;
+  background: #091219bd
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffe09b' d='M9 5v14l11-7z'/%3E%3C/svg%3E")
+    center/25px no-repeat;
+  transition: 0.2s;
+}
+#news {
+  --trim: #805321;
+  color: #202321;
+  background:
+    repeating-linear-gradient(4deg, #86521e06 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse, #fff3cf, #dac299);
+}
+#news :is(.label, time, button span) {
+  color: #76431a;
+}
+#news button {
+  border-top: 2px solid #775c38;
+  padding-top: 18px;
+  align-self: start;
+}
+#news button:hover {
+  color: #80451a;
+}
+#news button:focus-visible {
+  outline-color: #432b12;
+}
+#last {
+  border-bottom: 1px solid var(--line);
+}
+footer {
+  padding-block: 62px 36px;
+}
+.imprint {
+  grid-column: 1/-1;
+  text-align: center;
+  border-top: 1px solid var(--line);
+  padding-top: 32px;
+}
+.studio,
+.policies {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.studio {
+  font:
+    900 23px Cinzel,
+    serif;
+  gap: 10px;
+  color: var(--gold);
+  margin-bottom: 16px;
+}
+.studio svg {
+  width: 36px;
+  height: 36px;
+}
+.imprint p {
+  margin: 12px auto;
+  max-width: none;
+  font-size: 13px;
+  color: #acb9b7;
+}
+@media (max-width: 960px) {
+  #heroes .split:before {
+    width: 275px;
+    right: calc(50% - 138px);
+    top: 16px;
+  }
+  #heroes .portrait {
+    height: 310px;
+  }
+  footer > div:nth-child(3) {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 720px) {
+  .divider {
+    top: 12px;
+  }
+  .divider svg {
+    width: 24px;
+    height: 24px;
+  }
+  #camp .scene img {
+    aspect-ratio: 1.5;
+  }
+  .gallery button:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .policies a {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seen .divider {
+    animation: unfold 0.85s ease-out;
+  }
+  .seen h2,
+  .seen .label {
+    animation: enter 0.6s ease-out backwards;
+  }
+  .seen h2 {
+    animation-delay: 90ms;
+  }
+  .seen .frame,
+  .seen .scene,
+  .seen .gallery,
+  .seen .stories {
+    animation: enter 0.72s 0.14s ease-out backwards;
+  }
+  .in-view .scene button[aria-pressed="true"]:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid #ffdf86;
+    border-radius: 50%;
+    animation: signal 2.6s ease-out infinite;
+  }
+  #heroes.in-view .split:before {
+    animation: orbit 100s linear infinite;
+  }
+  .options button,
+  .gallery button,
+  .swatches button,
+  .gold,
+  .outline,
+  .stories button span {
+    transition:
+      transform 0.22s,
+      filter 0.22s,
+      background 0.22s,
+      color 0.22s;
+  }
+  .options button:hover {
+    transform: translateX(5px);
+  }
+  #heroes button:hover,
+  .swatches button:hover,
+  .gallery button:hover,
+  .gold:hover,
+  .outline:hover {
+    transform: translateY(-4px);
+  }
+  .gallery .movie:hover:after {
+    transform: scale(1.16);
+  }
+  .stories button:hover span {
+    transform: translateX(6px);
+  }
+  .gold:active,
+  .outline:active,
+  .scene button:active:before,
+  .options button:active {
+    scale: 0.96;
+  }
+  .gold:before {
+    position: absolute;
+    content: "";
+    inset: 0;
+    background: linear-gradient(
+      110deg,
+      transparent 34%,
+      #fff8,
+      transparent 65%
+    );
+    transform: translateX(-110%);
+    pointer-events: none;
+  }
+  .gold:hover:before {
+    transform: translateX(110%);
+    transition: transform 0.56s;
+  }
+  dialog[open] {
+    animation: enter 0.22s ease-out;
+  }
+  @keyframes unfold {
+    from {
+      clip-path: inset(0 50%);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes signal {
+    from {
+      transform: scale(0.68);
+      opacity: 1;
+    }
+    to {
+      transform: scale(1.6);
+      opacity: 0;
+    }
+  }
+  @keyframes orbit {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

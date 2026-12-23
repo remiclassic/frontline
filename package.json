@@ -1,0 +1,26 @@
+{
+  "name": "frontline",
+  "private": true,
+  "version": "0.10.5-alpha",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "check": "tsc --noEmit && vitest run && vite build",
+    "balance": "vitest run --config tools/vitest.balance.config.ts tools/balance.sim.ts",
+    "missions": "vitest run --config tools/vitest.balance.config.ts tools/missions.sim.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

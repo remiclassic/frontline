@@ -1,0 +1,316 @@
+/* Iron Colossus · etched brass fittings on the operations board */
+#modalBox[data-page=iron] {
+  padding:0; width:min(1010px,96vw); max-height:95dvh; display:block;
+  overscroll-behavior:contain;
+  position:relative;
+}
+#modal:has([data-page=iron]) {background:#071014b8}
+.ironPage {
+  --gilt:var(--royal-gold); --rail:#c6ad7959; --paper:var(--royal-text);
+  display:grid;grid-template-columns:minmax(0,1fr) 32%;grid-template-rows:auto auto auto;
+}
+.ironPage small,.ironStamp,.ironTitle div {font:bold 11px/1.35 var(--font);letter-spacing:.16em;color:var(--gilt);text-transform:uppercase}
+.ironArt {position:relative;min-height:clamp(250px,43vh,410px);background:linear-gradient(180deg,#090e19a8,transparent 28%,transparent 51%,#10141b 100%),url('/fields/titans-reach.jpg') center/cover;display:flex;flex-direction:column;justify-content:space-between;padding:22px 28px 14px}
+.ironStamp {display:flex;gap:10px;color:#fff2da;text-shadow:0 1px 4px #18120a;align-items:center;font:700 18px/1.1 var(--royal-heading)}
+.ironStamp strong {display:block;letter-spacing:.23em;font:600 9px/1.5 var(--font)}
+.ironSeal {width:40px;height:40px;color:#f7cc89;flex-shrink:0}
+.ironTitle {text-shadow:0 3px 8px #000}
+.ironTitle div {letter-spacing:.32em;display:flex;gap:10px;align-items:center;font-size:13px}
+.ironTitle div:before,.ironTitle div:after {content:"";width:38px;height:1px;background:currentColor}
+.ironPage .ironTitle h2 {display:block;margin:4px 0;font:bold clamp(32px,4.7vw,54px)/1.05 var(--royal-heading);letter-spacing:-.035em}
+.ironRoute {grid-area:1/2/3/3;border-left:1px solid var(--rail);padding:24px 22px;background:linear-gradient(130deg,#28313a,#182029 55%,#141921);display:flex;flex-direction:column}
+.ironRoute header {display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--rail);padding:0 0 16px}
+.ironRoute header button {font-size:27px;line-height:32px;margin-left:4px}
+.ironRoute h3 {font:700 26px/1.12 var(--royal-heading);letter-spacing:0;margin:4px 0 0;text-transform:none;color:var(--paper)}
+.ironRoute ol {padding:0;list-style:none;margin:15px 0 0;flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:12px}
+.ironRoute li {display:flex;gap:15px;align-items:center;position:relative;padding:0 4px}
+.ironRoute li:not(:last-child):before {content:"";height:calc(100% + 38px);position:absolute;width:1px;top:50%;left:16px;background:var(--rail)}
+.ironRoute li:nth-last-child(2):before {height:calc(100% + 20px)}
+.ironRoute em {display:grid;place-items:center;width:25px;height:25px;flex:none;transform:rotate(45deg);border:1px solid var(--gilt);color:var(--gilt);background:#151b24;font:700 15px var(--royal-heading)}
+.ironRoute em span {transform:rotate(-45deg)}
+.ironRoute strong {font-size:15px;letter-spacing:.015em}
+.ironRoute div>span {display:block;font-size:12px;color:#b8c4c6;margin-top:2px}
+.ironDuel .ironRoute li:nth-child(-n+3) em {border-color:var(--friend);color:var(--friend)}
+.ironDuel .ironRoute li:nth-child(n+5) em {border-color:var(--enemy);color:var(--enemy)}
+.ironSetup {padding:0 28px 22px;background:linear-gradient(#10141b,#171c24)}
+.ironModes,.ironSize {display:flex;align-items:center}
+.ironModes {justify-content:flex-start}
+.ironModes button {font-weight:650;font-size:16px;letter-spacing:.015em;padding:13px 14px}
+.ironModes button[aria-pressed=true]{font-weight:700}
+.ironLead {color:#e3dccd;font-size:15px;line-height:1.45;margin:14px 0;max-width:60ch}
+.ironSize {gap:5px;flex-wrap:wrap}
+.ironSize button {padding:7px 13px;border:1px solid #c1cbc740;background:var(--royal-tile);border-radius:6px;font-weight:bold;font-size:15px}
+.ironSize button:hover {filter:brightness(1.12)}
+.ironSize small {margin-right:8px}
+.ironSize span {color:#b8c4c6;font-size:13px;margin-left:auto}
+.ironPage footer {display:flex;grid-column:1/-1;align-items:center;gap:20px;background:#0e1219;padding:16px 24px;border-top:1px solid var(--rail);font-size:14px;color:#c6cfcf}
+.ironPage footer>span {margin-right:auto}
+.ironPage footer .ironPlay {display:flex;gap:28px;justify-content:space-between;align-items:center;padding:13px 20px;font:700 19px/1.2 var(--royal-heading)}
+.ironPlay small {color:inherit;letter-spacing:.05em}
+.ironPage button:is(:hover,:focus-visible) {color:#fff;border-color:#f8ddb1}
+.ironPage footer [data-act=iron-custom] {padding:9px 13px; color:var(--royal-gold); background:var(--royal-tile);border:1px solid var(--royal-rule);border-radius:6px}
+@media (max-height:580px) {
+  .ironArt {min-height:198px;padding:14px 22px}
+  .ironSetup {padding:0 22px 14px}
+  .ironRoute {padding:12px 18px}
+  .ironRoute ol {gap:8px;margin:8px 0 0}
+  .ironLead {margin:10px 0}
+  .ironPage footer {padding:9px 20px}
+  .ironPage footer .ironPlay {padding:11px 17px}
+}
+@media (max-width:770px) and (min-height:580px), (max-width:560px) {
+  .ironPage {display:flex;flex-direction:column}
+  .ironRoute {order:3;border-left:0}
+  .ironRoute header button {position:absolute;right:12px;top:12px}
+  .ironPage footer {flex-wrap:wrap;gap:12px}
+  .ironSize span,.ironPage footer span {display:none}
+  .ironPlay {flex:1}
+}
+@media (max-width:480px) {
+  .ironSetup {padding:0 14px 15px}
+  .ironArt {padding:18px 14px;min-height:clamp(240px,36dvh,340px)}
+  .ironModes button {font-size:14px;padding:9px}
+  .ironSize button {padding:7px 10px}
+  .ironPage footer {padding:12px 14px;gap:8px}
+  .ironPage footer .ironPlay {flex-direction:column;gap:3px;padding:8px;font-size:17px}
+}
+
+/* Keep the mission strip clear of the map, compass and inventory. */
+#ironStatus {right:var(--safe);top:36%;width:218px;border-left:2px solid #ffd08c;
+  padding:10px 12px 11px;background:linear-gradient(90deg,#0c111ae8,#161e28bc 88%,transparent);text-shadow:0 1px 3px #000}
+#ironStatus>div:first-child {display:flex;gap:7px;align-items:center}
+#ironStatus .ironSeal {width:27px;height:32px}
+#ironStatus strong {display:block;font-size:14px;font-weight:650;margin-top:2px}
+#ironStatus b {margin-left:auto;color:#ffda87;font-size:13px;white-space:nowrap}
+#ironStatus small {display:block;color:#ffd692;text-transform:uppercase;font-size:10px;font-weight:650;letter-spacing:.06em}
+#ironStatus p {font-size:13px;line-height:1.25;margin-bottom:5px}
+.ironParts {display:flex;gap:3px;margin:8px 0}
+.ironParts i {height:3px;flex:1}
+.ironProgress {position:absolute;bottom:0;left:0;width:100%;height:2px}
+.ironProgress i {display:block;height:100%;background:#ffcf7f}
+#hud:has(#ironStatus) #killfeed {max-height:25vh;overflow:hidden}
+#hud:has(#ironStatus):has(#capture:not(.hidden)) #modeLine,
+#hud:has(#scope:not(.hidden),#buildMenu:not(.hidden)) #ironStatus {display:none}
+#ironTouch {position:fixed;z-index:31;left:var(--l);top:calc(var(--t) + var(--map) + 5px);width:max(82px,var(--map));height:39px;touch-action:manipulation;border-radius:7px;background:var(--royal-tile);border:1px solid var(--royal-rule);color:var(--royal-gold);font-size:12px;font-weight:700;text-transform:uppercase}
+.touch #ironStatus {top:calc(var(--t) + var(--map) + 7px);left:calc(var(--l) + max(var(--map),82px) + 4px);width:min(150px,20vw);height:34px;padding:3px 5px}
+.touch #ironStatus :is(.ironParts,.ironSeal,p,b) {display:none}
+.touch #ironStatus small {font-size:8px}
+.touch #ironStatus strong {font-size:11px}
+#ironWheel:not([hidden]) {position:fixed;inset:0;display:grid;place-items:center;background:#060d1261;z-index:42;touch-action:none}
+.ironDial {width:min(506px,95vw,95dvh);aspect-ratio:1;border-radius:50%;position:relative;color:#fff3d9;
+  background:radial-gradient(circle,#10191cf2 36%,#b6a174 36.4%,#192323ef 37%,#0c161bf5 69%,#d5ba86 70%,transparent 70.5%);box-shadow:0 5px 50px #0c1319aa;container-type:inline-size}
+.ironDial button,.ironCenter {position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:translate(-50%,-50%);text-align:center}
+.ironDial button {width:16.4%;height:15%;gap:3px;font-size:clamp(10px,3cqw,14px);font-weight:650;border-radius:50%}
+.ironDial button svg {width:6cqw;height:6cqw;color:#f7ca82}
+.ironDial button.locked,.ironDial button.locked svg {color:#89908e}
+.ironDial button.selected,.ironDial button:hover {background:#ecbb69;color:#172124}
+.ironDial button.selected svg,.ironDial button:hover svg {color:#172124}
+.ironDial button.selected.locked {background:#ac9e88}
+.ironCenter {width:43%;left:50%;top:50%;gap:1.4cqw}
+.ironCenter .ironSeal {width:10cqw;height:10cqw}
+.ironCenter strong {font:700 4.2cqw/1.1 var(--royal-heading)}
+.ironCenter span {font-size:3.2cqw;color:#e3e9e8}
+.ironCenter small {color:#e7c07d;font-size:2.6cqw;letter-spacing:.05em;text-transform:uppercase}
+.ironCursor {position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:50%;background:white;box-shadow:0 0 3px #000;pointer-events:none}
+.touch .ironCursor {display:none}
+#hud .obj.ironActive {outline:1px solid #ffd897;outline-offset:2px}
+/* Guided assault. One gold target on the route and in the world. */
+#hud:has(#ironStatus.assault) .obj:not(.ironActive):not(.f) {opacity:.62;border-width:1px}
+#hud:has(#ironStatus.assault) .obj.ironActive {
+  color:#fff4c9;background:linear-gradient(#80552b,#412e21);border-color:#ffcf75;
+  outline:1px solid #ffdd9075;box-shadow:0 0 15px #ffb14447;animation:none
+}
+#hud:has(#ironStatus.assault) .mk.o .b {
+  background:linear-gradient(135deg,#2a3743,#0b151f);border-radius:4px;
+  box-shadow:0 0 0 2px #0d151cbe,0 3px 12px #0008
+}
+#hud:has(#ironStatus.assault) .mk.o .d {
+  background:#0a1724d9;color:#fff3d1;border-radius:3px;padding:2px 6px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:bold
+}
+#hud:has(#ironStatus.assault) #capture.timed .mid {display:none}
+#hud:has(#ironStatus.assault) #capture.timed .bar i {transition:width .12s linear}
+#hud:has(#ironStatus.assault) #modeLine, #hud:has(#ironStatus.assault) #capture {
+  background:linear-gradient(90deg,transparent,#0b1926e8 13%,#0b1926e8 87%,transparent);
+  font-variant-numeric:tabular-nums;color:#ffdf9c!important
+}
+@media(min-width:861px) and (min-height:540px) {
+  #hud:has(#ironStatus.assault) #modeLine, #hud:has(#ironStatus.assault) #capture {
+    padding:5px 42px 6px;width:max-content;max-width:52vw;font-weight:700!important;
+    font-size:12px!important;letter-spacing:.1em!important;white-space:normal!important
+  }
+  #hud:has(#ironStatus.assault) #modeLine {top:101px!important}
+  #hud:has(#ironStatus.assault) #capture {top:115px}
+  #hud:has(#ironStatus.assault) #toast {top:max(158px,22%)}
+  #hud:has(#ironStatus.assault) #toast b {font-size:22px;letter-spacing:.08em}
+  #hud:has(#ironStatus.assault) #toast i {letter-spacing:.12em}
+  #ironStatus.assault {
+    background:linear-gradient(115deg,#0d1823f5,#192634e6);
+    border:1px solid #cfac706e;border-left:3px solid #ebbc72;border-radius:4px 10px 10px 4px;
+    box-shadow:0 5px 18px #0a101c44,inset 0 1px #fff1;
+    overflow:hidden;font-variant-numeric:tabular-nums
+  }
+  #ironStatus.assault p {color:#f2ecde;margin-bottom:2px}
+  #ironStatus.assault>small:not(:empty) {margin-top:6px}
+  #ironStatus.assault .ironProgress i {transition:width .12s linear}
+}
+.touch #ui #modalBox[data-page=iron] {height:auto;padding:0}
+#modalBox[data-page=iron] .ironRoute h3 {font-size:clamp(17px,2.3vw,26px);margin:3px 0 0}
+@media (max-height:520px) {
+  .ironArt {min-height:clamp(94px,38dvh,190px);padding:9px 16px;background-position:50% 27%}
+  .ironStamp {font-size:12px;gap:6px}
+  .ironStamp .ironSeal {width:26px;height:26px}
+  .ironStamp strong {font-size:7px}
+  .ironTitle div {font-size:10px}
+  .ironPage .ironTitle h2 {font-size:clamp(24px,4vw,34px);margin:2px 0}
+  .ironSetup {padding:0 15px 10px}
+  .ironModes button:first-child {padding-right:8px}
+  .ironModes button {font-size:clamp(11px,1.72vw,15px);padding:9px 0}
+  .ironLead {font-size:13px;line-height:1.22;margin:7px 0;max-width:none}
+  .ironSize {gap:4px}
+  .ironSize button {font-size:14px;padding:7px 11px}
+  .ironSize small {margin-right:1px;font-size:10px}
+  .ironSize span {font-size:11px}
+  .ironRoute {padding:9px 14px}
+  .ironRoute header {padding-bottom:6px}
+  .ironRoute header small {font-size:9px}
+  .ironRoute ol {margin-top:5px;gap:4px}
+  .ironRoute li {min-height:22px;gap:12px}
+  .ironRoute li:not(:last-child):before {height:calc(100% + 14px);left:13px}
+  .ironRoute em {width:19px;height:19px;font-size:12px}
+  .ironRoute strong {font-size:clamp(11px,1.6vw,14px)}
+  .ironRoute div>span {font-size:10px;margin-top:0}
+  .ironPage footer {padding:6px 14px;gap:14px;font-size:12px;position:sticky;bottom:0}
+  .ironPage footer .ironPlay {padding:10px 12px;gap:15px}
+}
+@media (max-height:360px), (max-width:790px) and (max-height:520px) {
+  .ironRoute div>span,.ironSize span,.ironPage footer>span {display:none}
+  .ironPage footer {justify-content:space-between}
+  .ironArt {min-height:30dvh}
+}
+
+/* Guided assault. Use the existing clock and the same space as the current
+   orders so a chain warning never competes with another objective. */
+#hud:has(#ironStatus.assault) #timer::before {
+  content:"Flood in";margin-right:.65em;text-transform:uppercase;
+  font-size:.76em;font-weight:700;letter-spacing:.1em;color:#a6e2f5
+}
+#hud:has(#reachAlert:not([hidden])) :is(#modeLine,#capture,#toast),
+body:has(#reachAlert:not([hidden])) #hint {visibility:hidden}
+#reachAlert {
+  --cue:#ffcf78;
+  position:absolute;top:calc(100% + 31px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:min(45vw,460px);padding:8px 15px 9px 11px;
+  background:linear-gradient(115deg,#0c1825f7,#172b38ee);border:1px solid color-mix(in srgb,var(--cue) 67%,transparent);
+  border-radius:7px;color:var(--cue);text-shadow:0 2px 4px #02070e;
+  box-shadow:0 3px 14px #030a134f,inset 0 1px #fff2;overflow:hidden;
+  font-variant-numeric:tabular-nums
+}
+#reachAlert:not([hidden]) {display:flex;align-items:center;gap:10px}
+#reachAlert[data-tone=snared] {--cue:#ffb576}
+#reachAlert:is([data-tone=slipping],[data-tone=lost]) {
+  --cue:#ffb397;background:linear-gradient(112deg,#571c18f7,#28151df7)
+}
+#reachAlert:is([data-tone=saved],[data-tone=banner]) {--cue:#97e8cf}
+#reachAlert svg {width:30px;height:30px;flex:none}
+#reachAlert strong {display:block;font-size:15px;line-height:1.22}
+#reachAlert span {display:block;color:#fff6e8;font-size:13px;line-height:1.25;margin-top:2px}
+#reachAlert b {font-size:22px;min-width:2.1em;text-align:right}
+#reachAlert b:empty {display:none}
+#reachAlert i {position:absolute;left:0;bottom:0;width:100%;height:3px;background:currentColor;transform-origin:0 50%;transition:transform .1s linear}
+#hud:has(#reachAlert[data-tone=slipping]:not([hidden])) #ironStatus {border-left-color:#ff8d6e}
+body:not(.touch) #hud:has(#reachAlert:not([hidden])) #note {
+  top:70%;font-size:12px;letter-spacing:.045em;padding:5px 11px
+}
+
+/* Markers are projected into screen pixels. Keep their plane independent
+   of per-panel HUD zoom, including after on-the-fly settings changes. */
+#reachMarks {inset:0;zoom:1!important;overflow:hidden;pointer-events:none}
+.reachPin {
+  position:absolute;top:0;left:0;width:max-content;
+  font-size:11px;line-height:1.1;font-weight:700;letter-spacing:.035em;
+  color:#ffe49e;text-shadow:0 1px 3px #060916;
+  font-variant-numeric:tabular-nums
+}
+.reachPin span {
+  display:block;padding:4px 8px;background:#08131ef2;border:1px solid currentColor;
+  border-radius:5px;box-shadow:0 1px 6px #0009
+}
+.reachPin[data-kind=lock] {color:#ffd098}
+.reachPin[data-kind=lock] span {background:#492317f5}
+.reachPin:is([data-kind=ward],[data-kind=lever]) {color:#a3ecff}
+.reachPin[data-kind=banner] {color:#a5f8ce}
+.reachPin i {
+  position:absolute;top:calc(100% + 2px);left:50%;margin-left:-5px;
+  border-left:5px solid transparent;border-right:5px solid transparent;
+  border-top:7px solid currentColor;filter:drop-shadow(0 1px 1px #0a131e)
+}
+.reachPin i[data-edge=up] {top:-9px;transform:rotate(180deg)}
+.reachPin i[data-edge=left] {top:calc(50% - 3px);left:-5px;transform:rotate(90deg)}
+.reachPin i[data-edge=right] {top:calc(50% - 3px);left:calc(100% + 5px);transform:rotate(-90deg)}
+#reachCall {display:none}
+.touch #hud:not(:has(#reachAlert:not([hidden]))) #reachCall:not(:empty) {
+  display:block;position:absolute;top:calc(var(--t) + 82px);width:min(400px,45vw);
+  left:50%;transform:translateX(-50%);padding:5px 9px;line-height:1.3;
+  border-radius:4px;background:#08141bf2;border-left:2px solid #a6e2f5;
+  font-size:var(--read);color:#e4faff
+}
+@media (max-height:540px), (max-width:860px) {
+  #reachAlert {top:calc(100% + 22px);max-width:50vw}
+  #reachAlert strong {font-size:13px}
+  #reachAlert span {font-size:11px}
+  #reachAlert b {font-size:17px}
+  #reachAlert svg {width:22px;height:22px}
+  .reachPin {font-size:10px}
+}
+.touch #reachAlert {
+  top:calc(100% + 4px);max-width:46vw;padding:4px 7px 6px;gap:6px;
+}
+.touch #reachAlert strong {font-size:12px}
+.touch #reachAlert span {font-size:11px}
+.touch #reachAlert b {font-size:16px}
+.touch #reachAlert svg {width:22px;height:22px}
+.touch #reachAlert i {height:2px}
+.touch .reachPin {font-size:10px}
+.touch .reachPin span {padding:3px 5px}
+.touch #hud:has(#reachAlert:not([hidden]),#reachCall:not(:empty)) #ironStatus {display:none}
+body.touch:has(#touch) #hud:has(#reachAlert:not([hidden]),#reachCall:not(:empty)) #note {
+  top:62%;width:max-content;max-width:44vw;text-align:center;
+  font-size:11px;letter-spacing:.02em;padding:4px 7px;text-transform:none
+}
+body.touch:has(#touch) #hud:has(#reachCall:not(:empty)) #prompt {top:42%;bottom:auto}
+@media(max-width:690px){
+  .touch #reachAlert svg {display:none}
+  .touch #reachAlert {max-width:43vw}
+}
+/* On phones the timer already carries the instruction. */
+.touch #hud:has(#reachAlert:is([data-tone=snared],[data-tone=slipping]):not([hidden])) #note {visibility:hidden}
+
+/* Leave the landscape clear while the camera follows the wheel. Only the
+   live HUD owns this treatment, so the results and replay screens are free. */
+body:has(#hud.show #reachAlert:is([data-tone=saved],[data-tone=lost])) {
+  :is(#touch,#ironTouch,#ironWheel,#hint,#captions,#clickhint),
+  #hud > :not(.hud-top), #hud .hud-top > :not(#reachAlert) {display:none!important}
+  #hud {background:linear-gradient(#060f1ae0,transparent 34%,transparent 80%,#050d1645)}
+  #hud .hud-top {top:max(5dvh,var(--t,0px));width:100%;zoom:1!important}
+  #reachAlert {
+    position:relative;top:0;left:0;transform:none;gap:clamp(12px,1.4vw,22px);
+    max-width:92vw;width:max-content;padding:clamp(7px,1.5dvh,20px) clamp(16px,4.7vw,100px);
+    color:#ffdd92;background:linear-gradient(90deg,transparent,#09151ded 15% 85%,transparent);
+    border:none;border-radius:0;box-shadow:none
+  }
+  #reachAlert:is([data-tone=lost]) {color:#ffb190}
+  #reachAlert::before,#reachAlert::after {
+    content:"";position:absolute;left:0;right:0;top:0;height:1px;opacity:.78;
+    background:linear-gradient(90deg,transparent,currentColor 34% 66%,transparent)
+  }
+  #reachAlert::after {top:auto;bottom:0}
+  #reachAlert svg {display:block;width:clamp(34px,7dvh,72px);height:auto}
+  #reachAlert strong {font:700 clamp(22px,4.3dvh,48px)/1.05 var(--royal-heading);letter-spacing:.015em}
+  #reachAlert span {margin-top:.35em;font-size:clamp(12px,2dvh,20px);letter-spacing:.015em}
+  #reachAlert i {display:none}
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.calm) #reachAlert:is([data-tone=saved],[data-tone=lost]) {animation:reach-finale .5s ease-out}
+}
+@keyframes reach-finale {from {opacity:0;translate:0 -6px}}

@@ -1,0 +1,151 @@
+.model-stage {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  height: clamp(410px, 39vw, 640px);
+  display: grid;
+  align-items: center;
+  justify-items: center;
+}
+.model-stage.ready {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+.model-stage.ready img {
+  display: none;
+}
+.model-stage canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.model-stage canvas:active {
+  cursor: grabbing;
+}
+.turn-controls {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  max-width: 100%;
+}
+:is(#heroes, #gear) .turn-controls :is(button, select),
+.fitting select {
+  font:
+    700 16px Orders,
+    sans-serif;
+  color: #ffedc8;
+  background: #0b2037;
+  border: 1px solid #cfb07a;
+  padding: 6px 10px;
+  min-height: 40px;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+:is(#heroes, #gear) .turn-controls button:hover,
+.fitting select:hover {
+  background: #ae361f;
+  transform: translateY(-2px);
+}
+#gear .model-stage.ready {
+  background:
+    radial-gradient(ellipse, #fff1ca99, transparent 68%),
+    repeating-linear-gradient(135deg, #57391112 0 1px, transparent 1px 5px);
+  border: 4px double #193046;
+}
+.fitting {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0;
+}
+.fitting label {
+  flex: 1 1 28%;
+  min-width: 0;
+  font:
+    700 16px Orders,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #11263e;
+}
+.fitting label:nth-child(-n + 2) {
+  flex-basis: 45%;
+}
+.fitting select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.fitting label:nth-child(n + 3) select {
+  border-left: 12px solid transparent;
+}
+#heroes .outline {
+  margin: 5px 8px 5px 0;
+}
+#gear:has(.unavailable) .fitting {
+  display: none;
+}
+@media (max-width: 960px) {
+  #heroes .model-stage {
+    grid-row: 1;
+  }
+  .model-stage {
+    height: 390px;
+  }
+  #gear .model-stage {
+    height: 350px;
+  }
+}
+@media (max-width: 540px) {
+  :is(#heroes, #gear) .turn-controls :is(button, select),
+  .fitting select {
+    font-size: 14px;
+    padding: 4px;
+  }
+  .turn-controls {
+    gap: 2px;
+  }
+  .turn-controls button {
+    min-width: 30px;
+  }
+  #gear .model-stage {
+    padding: 5px;
+  }
+}
+
+.model-stage .turn-hint {
+  font:
+    700 14px Orders,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  margin: 0 0 7px;
+}
+@media (max-width: 960px) {
+  #gear:has(.ready) > div:first-child {
+    display: contents;
+  }
+  #gear:has(.ready) {
+    gap: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #gear .model-stage.ready {
+    grid-row: 4;
+    height: clamp(270px, 39svh, 395px);
+  }
+  #gear .fitting {
+    margin: 0;
+  }
+}
+@media (max-width:960px){
+ #gear .label {grid-row:1}
+ #gear h2 {grid-row:2}
+ #gear .options {grid-row:3}
+ #gear .fitting {grid-row:5}
+ #gear article {grid-row:6}
+}

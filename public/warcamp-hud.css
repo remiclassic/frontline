@@ -1,0 +1,141 @@
+/* Desktop Warcamp. Plate dimensions follow the 1586 × 992 illustration. */
+@layer warcampHud {
+@media (min-width:831px) and (min-height:531px) {
+body:not(.touch) #warcamp {
+  --u:clamp(.74px,min(.06305vw,.1008dvh),1.65px);
+  --navy:#102133;
+  --cream:#ffebc3;
+  --face:IronPoster,Field,sans-serif;
+  --cut:calc(9 * var(--u));
+  --plate:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));
+  & #wc-visitors span:not(.tracked) {
+    background:#102133f5!important;color:var(--cream)!important;text-shadow:none!important;
+    font:400 calc(17 * var(--u))/1.15 var(--face)!important;
+    padding:.2em .48em!important; border:1px solid #ffebc3aa;border-radius:.28em;
+  }
+  & #wc-hud:not(.busy,.binoculars) {
+    background:none!important;
+    & .wc-brand, & .wc-account :is(.wc-switch,#wc-home,#wc-online),
+    & .wc-bar :is(#wc-craft,#wc-hunts,#wc-frontier,[data-camp=map]) {display:none!important}
+    & .wc-account {left:auto!important;top:4.55%!important;right:2%!important;gap:calc(7 * var(--u))!important}
+    & .wc-foot {justify-content:space-between!important;bottom:2.8%!important;left:2.6%!important;right:2%!important}
+    & .wc-bar {width:auto!important;display:flex!important;gap:calc(10 * var(--u))!important}
+    & :where(#wc-world,#wc-mouse,#wc-me,.wc-account button,.wc-bar button,#wc-tips:not(:empty,.wc-keep):not(:has(button))) {
+      --stock:url(./print/first/paper.webp);
+      --fg:var(--navy);
+      --edge-color:var(--navy);
+      --size:17;
+      --height:44;
+      isolation:isolate;
+      box-sizing:border-box!important;
+      min-height:0!important; min-width:0!important;
+      height:calc(var(--height) * var(--u))!important;
+      padding:0 calc(12 * var(--u))!important;
+      gap:calc(10 * var(--u))!important;
+      color:var(--fg)!important;
+      background:transparent!important;
+      border:0!important;border-radius:0!important;
+      box-shadow:none!important;backdrop-filter:none!important;
+      text-shadow:none!important;
+      font:400 calc(var(--size) * var(--u))/1 var(--face)!important;
+      text-transform:uppercase!important;letter-spacing:.015em!important;
+      white-space:nowrap!important;overflow:visible!important;
+      align-items:center!important;justify-content:center!important;
+      &::before,&::after {
+        content:""!important;display:block!important;position:absolute!important;
+        inset:0!important;z-index:-2!important;clip-path:var(--plate)!important;
+        background:var(--edge-color)!important;opacity:1!important;
+        width:auto!important;height:auto!important;transform:none!important;
+        pointer-events:none;border:0!important;border-radius:0!important;
+      }
+      &::after {
+        inset:max(1.5px,calc(2 * var(--u)))!important;z-index:-1!important;
+        --cut:calc(8 * var(--u));
+        background:var(--stock) center/cover!important;
+      }
+      & :is(span,b,small,kbd,svg) {color:inherit!important;text-shadow:none!important;filter:none!important}
+      & > svg {width:calc(25 * var(--u))!important;height:calc(25 * var(--u))!important;margin:0!important}
+      & svg[fill^="url"],& svg [fill^="url"] {fill:currentColor!important}
+      & :is(kbd,.wc-bar small) {
+        display:inline-grid!important;place-items:center;
+        min-width:calc(25 * var(--u))!important;height:calc(26 * var(--u))!important;
+        box-sizing:border-box!important;padding:0 .34em!important;margin:0!important;
+        font:400 calc(14 * var(--u))/1 var(--face)!important;
+        background:var(--fg)!important;color:var(--key,var(--cream))!important;
+        border:0!important;box-shadow:none!important;border-radius:0!important;
+        text-transform:uppercase!important;letter-spacing:0!important;
+        --cut:calc(4 * var(--u));clip-path:polygon(15% 0,85% 0,100% 15%,100% 85%,85% 100%,15% 100%,0 85%,0 15%);
+      }
+    }
+    & :is(.wc-account,.wc-bar) button {position:relative!important}
+    & :where(.wc-account button,#wc-tips,.wc-bar button.gold) {
+      --stock:url(./print/first/ink.webp);
+      --fg:var(--cream);--edge-color:var(--cream);--key:var(--navy);
+    }
+    & .wc-account button {--height:42;--size:16;padding-inline:calc(13.5 * var(--u))!important}
+    & .wc-account kbd {min-width:1.7em!important}
+    & #wc-world {
+      --height:45;--size:22;top:4.2%!important;left:2.9%!important;
+      padding-left:calc(108 * var(--u))!important;gap:calc(17 * var(--u))!important;
+    }
+    & #wc-world svg {
+      max-width:none!important;max-height:none!important;position:absolute!important;left:calc(-11 * var(--u));top:calc(-6 * var(--u));
+      width:calc(86 * var(--u))!important;height:calc(55 * var(--u))!important;
+      background:url(./print/camp-map.webp) center/contain no-repeat!important;
+      overflow:visible!important;
+    }
+    & #wc-world svg * {display:none!important}
+    & #wc-world::after {
+      background:linear-gradient(110deg,transparent 29%,#ac3219 29% 30%,transparent 30% 31%,#ac3219 31% 32%,transparent 32% 33%,#ac3219 33% 34%,transparent 34%) center left/100% 49% no-repeat,var(--stock) center/cover!important;
+    }
+    & #wc-mouse {--height:40;--size:20;top:calc(4.2% + 58 * var(--u))!important;left:2.9%!important;padding-inline:.65em!important;gap:.5em!important}
+    & #wc-main-key {display:inline-grid!important;visibility:visible!important}
+    & #wc-me {
+      position:relative!important;display:flex!important;--height:67;
+      max-width:calc(301 * var(--u))!important;width:calc(301 * var(--u))!important;text-align:left!important;
+      padding:0 calc(40 * var(--u)) 0 calc(6 * var(--u))!important;
+      & .portrait-frame {
+        flex:0 0 calc(68 * var(--u));height:95%!important;margin:0!important;
+        background:none!important;border:none!important;clip-path:none!important;mix-blend-mode:multiply;
+      }
+      & .portrait-frame, & .portrait-frame img {border-radius:0!important;box-shadow:none!important;mask:none!important;overflow:visible!important;clip-path:none!important;border:none!important;background:none!important}
+      & .portrait-frame::before,& .portrait-frame::after,& .portrait-frame span {display:none!important}
+      & img {width:100%!important;height:100%!important;object-fit:contain!important;opacity:1!important}
+      & img[data-portrait=fox] {content:url(./print/camp-fox.webp)}
+      & > span:last-child {flex:1;min-width:0;display:block!important;padding-top:calc(6 * var(--u));position:static!important}
+      & :is(b,.wc-kicker) {display:block!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      & .wc-kicker {font:400 calc(14 * var(--u))/1.4 var(--face)!important;letter-spacing:.03em!important}
+      & .wc-kicker::before {content:"/// ";color:#c53519}
+      & b {font:400 calc(29 * var(--u))/1.2 var(--face)!important;text-transform:uppercase!important}
+      & small {position:absolute!important;right:4%!important;top:40%!important;font-size:0!important;display:block!important}
+    }
+    & .wc-bar button:not(.gold) {gap:calc(6 * var(--u))!important;padding-inline:calc(9 * var(--u))!important;--size:16}
+    & .wc-bar button > span {display:flex!important;align-items:center;gap:.5em;font:inherit!important}
+    & .wc-bar button.gold {
+      --stock:url(./print/first/vermilion.webp);--height:53;--size:29;
+      --plate:polygon(0 0,89% 0,100% 50%,89% 100%,0 100%);
+      padding-right:.94em!important;
+      & small {background:transparent!important;color:var(--cream)!important;border:1px solid!important;clip-path:none}
+    }
+    & #wc-tips:not(:empty,.wc-keep):not(:has(button)) {
+      --height:33;--size:14;bottom:max(11.5%,calc(2.8% + 78 * var(--u)))!important;line-height:calc(33 * var(--u))!important;
+      letter-spacing:.10em!important;word-spacing:.14em;padding-inline:1.8em!important;
+    }
+    & :is(#wc-world,#wc-mouse,#wc-me,.wc-account button,.wc-bar button) {
+      transition:filter .14s ease;
+      &:is(:hover,:focus-visible) {filter:brightness(1.16)!important;--edge-color:#ffb345}
+      &:active {filter:brightness(.86)!important}
+    }
+  }
+}
+body:not(.touch):has(#warcamp:not([hidden])) {
+  & #fa-chat {left:2.6vw!important;bottom:calc(2.8vh + clamp(57px,min(4.85vw,7.75vh),128px))!important}
+  & #fa-chat > button, & #fieldwork.closed button {
+    background:#102133!important;color:#ffebc3!important;
+    font:400 clamp(12px,.92vw,20px)/1.1 IronPoster,sans-serif!important;text-transform:uppercase;
+    border:1px solid #ffebc3!important; border-radius:3px!important;
+  }
+  & #fieldwork.closed {left:2.9vw!important;top:calc(4.2vh + clamp(82px,min(7vw,11.2vh),184px))!important}
+}
+}
+}
