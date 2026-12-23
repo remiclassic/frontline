@@ -1,0 +1,144 @@
+import { expect, test } from 'vitest';
+import { InstancedMesh, Scene } from 'three/webgpu';
+import { DynProps } from '../src/render/DynProps';
+import { shellParts, suspendedParts } from '../src/render/SceneryBatch';
+import { ColliderWorld, MAT_WOOD, type RayHit } from '../src/world/Colliders';
+import { Terrain } from '../src/world/Terrain';
+import { WorldBuilder } from '../src/world/WorldBuilder';
+import { NavGrid } from '../src/world/NavGrid';
+import { setActiveMap } from '../src/world/Layout';
+import { MAPS } from '../src/world/maps';
+import { world } from './harness';
+
+test('a breached house keeps collision ownership, then frees only its own footprint',()=>{
+  setActiveMap(MAPS.valley);
+  const terrain=new Terrain(),col=new ColliderWorld(),nav=new NavGrid();
+  const builder=new WorldBuilder(new Scene(),terrain,col,nav),dyn=builder.dyn;
+  builder.house(2,2,12,10,0);
+  const house=dyn.shells[0],door=house.doors[0],rear=house.sections[0];
+  nav.blockRect(6,2,.6,.6,0);
+  dyn.reset(col);
+  const count=col.count,original=nav.blocked.slice();
+  for(let trial=0;trial<2;trial++){
+    const temp=nav.addDynamic(2,2,1,1,0);
+    dyn.setDoor(col,door,false);
+    expect(dyn.shellByCollider.get(door.col!)).toBe(house);
+    dyn.setStage(col,rear,1);
+    expect(dyn.shellByCollider.get(rear.col!)).toBe(house);
+    expect(dyn.shellByCollider.get(rear.gable!.col!)).toBe(house);
+    const hit={} as RayHit;
+    expect(col.raycast(2,1,11,0,0,-1,7,hit)).toBe(true);
+    expect(hit.collider).toBe(rear.col);
+    dyn.setShellStage(col,house,2);
+    expect(house.panes.every(p=>p.broken)).toBe(true);
+    expect(dyn.indoor.at(2,2,0)).toBe(house.room);
+    expect(nav.isBlocked(2,2)).toBe(true);
+    dyn.setShellStage(col,house,3);
+    dyn.setShellStage(col,house,3);
+    expect(col.raycast(2,1,11,0,0,-1,20,hit)).toBe(false);
+    expect(hit.collider).toBeUndefined();
+    expect(rear.gable?.col).toBeNull();
+    expect(door.broken).toBe(true);
+    expect(door.col).toBeNull();
+    expect(col.groundTop(2,2,0)).toBeCloseTo(.06);
+    expect(dyn.indoor.at(2,2,0)).toBeUndefined();
+    expect(nav.isBlocked(2,2)).toBe(true);
+    nav.removeDynamic(temp);
+    expect(nav.isBlocked(2,2)).toBe(false);
+    expect(nav.isBlocked(6,2)).toBe(true);
+    nav.clearDynamic();
+    dyn.reset(col);
+    expect(col.count).toBe(count);
+    expect(new Set(col.all).size).toBe(count);
+    expect(nav.blocked).toEqual(original);
+    expect(house.stage).toBe(0);
+    expect(dyn.indoor.at(2,2,0)).toBe(house.room);
+    expect(house.panes.every(p=>!p.broken)).toBe(true);
+  }
+  builder.dispose();
+});
+
+test('a falling tower loses its deck, parapets and ladder, and its debris stays visual',()=>{
+  setActiveMap(MAPS.valley);
+  const terrain=new Terrain(),col=new ColliderWorld(),nav=new NavGrid();
+  const scene=new Scene(),builder=new WorldBuilder(scene,terrain,col,nav),dyn=builder.dyn;
+  builder.tower(2,2,.72);
+  builder.tower(22,2,0);
+  const tower=dyn.shells[0], [first,second]=dyn.ladders;
+  const view=new DynProps(scene,dyn),count=col.count;
+  expect(tower.material).toBe(MAT_WOOD);
+  expect(col.groundTop(2,2,6.25)).toBeCloseTo(6.25);
+  for(const stage of [1,2,3]) {
+    dyn.setShellStage(col,tower,stage);
+    view.shell(tower);
+    if(stage<3) expect(dyn.ladders).toContain(first);
+  }
+  expect(tower.sections.every(b=>b.stage===3 && !b.col)).toBe(true);
+  expect(dyn.ladders).toEqual([second]);
+  expect(col.groundTop(2,2,6.25)).toBeLessThan(0);
+  expect(nav.isBlocked(2,2)).toBe(false);
+  view.update(2);
+  const debris=scene.getObjectByName('Fallen beams and masonry') as InstancedMesh;
+  expect(debris.count).toBeGreaterThan(0);
+  for(let i=0;i<debris.count;i++) expect(debris.instanceMatrix.array[i*16+13]).toBeLessThan(.5);
+  dyn.setShellStage(col,dyn.shells[1],3);
+  dyn.reset(col);
+  view.sync();
+  expect(debris.count).toBe(0);
+  expect(dyn.ladders).toEqual([first,second]);
+  expect(col.count).toBe(count);
+  expect(nav.isBlocked(2,2)).toBe(true);
+  view.dispose();
+  builder.dispose();
+});
+
+test('battlefield damage, replay and restart preserve the original scenery at every LOD',()=>{
+  const w=world('valley',undefined,true),dyn=w.builder.dyn;
+  const view=new DynProps(new Scene(),dyn);
+  const barn=dyn.shells.find(b=>b.kind==='house' && b.material===MAT_WOOD && b.w===10)!;
+  const slices=shellParts.get(barn)!;
+  expect(slices.length).toBeGreaterThan(1);
+  const g=slices[0].geometry,xyz=g.attributes.position.array,rgb=g.attributes.color.array;
+  const original=xyz.slice(),palette=rgb.slice();
+  const stages=new Uint8Array(dyn.shells.length);
+  dyn.setShellStage(w.col,barn,1);
+  view.shell(barn);
+  expect(rgb.some((v,i)=>v!==palette[i])).toBe(true);
+  dyn.setShellStage(w.col,barn,3);
+  view.shell(barn);
+  view.update(.35);
+  expect(xyz.some((v,i)=>v!==original[i])).toBe(true);
+  view.update(1.4);
+  const expected=original.slice();
+  for(const part of slices) for(let i=part.first*3;i<part.end*3;i+=3) {
+    expected[i]=barn.x;expected[i+1]=barn.y;expected[i+2]=barn.z;
+  }
+  expect(xyz.every((v,i)=>v===expected[i])).toBe(true);
+  view.replayShells(stages);
+  expect(barn.stage).toBe(3);
+  expect(xyz.every((v,i)=>v===original[i])).toBe(true);
+  expect(rgb.every((v,i)=>v===palette[i])).toBe(true);
+  view.sync();
+  expect(xyz.every((v,i)=>v===expected[i])).toBe(true);
+  dyn.reset(w.col);
+  view.sync();
+  expect(xyz.every((v,i)=>v===original[i])).toBe(true);
+  expect(rgb.every((v,i)=>v===palette[i])).toBe(true);
+  const tower=dyn.shells.find(b=>suspendedParts.has(b))!;
+  const line=suspendedParts.get(tower)![0],peer=line.peer!;
+  const rope=()=>line.geometry.attributes.position.array.slice(line.first*3,line.end*3);
+  const before=rope();
+  expect(before.some(Boolean)).toBe(true);
+  // Drop the second support first, then rewind one tower at a time.
+  stages[peer.id]=3;
+  view.replayShells(stages);
+  expect(rope().every(v=>v===0)).toBe(true);
+  stages[tower.id]=3;
+  view.replayShells(stages);
+  stages[peer.id]=0;
+  view.replayShells(stages);
+  expect(rope().every(v=>v===0)).toBe(true);
+  view.sync();
+  expect(rope().every((v,i)=>v===before[i])).toBe(true);
+  view.dispose();
+});

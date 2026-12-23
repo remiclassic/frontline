@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ascendant · 3D World Map</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        --font: "Segoe UI", sans-serif;
+        --royal-heading: Georgia, serif;
+        background: #03121e;
+        color: #fff1ce;
+        font: 16px var(--font);
+      }
+      #world-map a {
+        display: block;
+        text-align: center;
+        background: #f2cf85;
+        color: #081b28;
+        padding: 12px;
+        text-decoration: none;
+        font-weight: bold;
+      }
+      #world-map .atlas-bar [data-atlas="close"] {
+        display: none;
+      }
+      #world-map .voy-photo img {
+        object-fit: cover;
+      }
+      #world-map .voy-photo {
+        margin-bottom: 10px;
+      }
+      #world-map .voy p {
+        margin-bottom: 12px;
+      }
+      #world-map .atlas-stage {
+        touch-action: none;
+      }
+    </style>
+  </head>
+  <body>
+    <dialog id="world-map" open aria-label="World map of Ascendant"></dialog>
+    <script type="module" src="/src/website-map.ts"></script>
+  </body>
+</html>

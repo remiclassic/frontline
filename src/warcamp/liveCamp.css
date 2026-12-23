@@ -1,0 +1,180 @@
+#live-camp{position:fixed;inset:0;pointer-events:none;z-index:1200;font:15px/1.42 system-ui,sans-serif;color:#fff3dc}
+#live-camp [hidden]{display:none!important}
+.lc-field .lc-round:after{content:"Green Valley · WASD move · Q mark for squad · Hold Space or Fire to attack or revive"}
+#live-camp:not(.lc-field) .lc-mark,#live-camp:not(.lc-field):not(.lc-first) .lc-squad{display:none}
+.lc-story{margin:14px 0;padding:0 12px 14px;border:1px solid #aa925d;border-radius:8px;background:#182d30}
+.lc-story select{display:block;width:100%;margin-top:5px;padding:9px;font:inherit;color:#fff2cb;background:#0e2026;border:1px solid #79958c;border-radius:6px}
+.lc-story p,.lc-next p{line-height:1.4;font-size:14px;color:#efe4c4}
+.lc-deploy{margin:14px 0 22px;padding:0 14px 14px;border:1px solid #79958c;border-radius:9px;background:#12252a}
+.lc-choices{display:grid;grid-template-columns:1fr 1fr;gap:9px;color:#cbdecf;font-size:13px}
+.lc-choices label{min-width:0}.lc-choices label:nth-child(2){grid-column:1/-1;grid-row:2}
+.lc-choices select{display:block;width:100%;background:#253b42;border:1px solid #60877e;border-radius:6px;padding:7px;color:white;pointer-events:auto;font:15px system-ui}
+.lc-deploy small{display:block;margin-top:6px;color:#ccdbd8}
+.lc-lineup{white-space:pre-line;font-weight:600}
+#live-party.bell-briefing .lc-deploy :is(.lc-choices:nth-of-type(2),#lc-brief,[data-go=front],.lc-story,[data-go=quick]){display:none!important}
+#live-party.studying.bell-briefing .lc-deploy{display:block!important}
+#live-party.studying{width:min(810px,95vw)}
+#live-party.studying :is(.lc-deploy,.lc-modes,.lc-journal){display:none!important}
+#live-party .lc-study{border-block:1px solid #ab8a5266;padding:16px 0;margin:14px 0}
+#live-party .lc-study h4{color:#f4cf83;margin:12px 0 4px}
+#live-party .lc-study select{max-width:100%;width:100%}
+#live-party .lc-study button[aria-pressed=true]{background:#24564d;border-color:#beebce}
+#live-party .lc-study .nbp-control{width:100%;margin:0;text-align:center;white-space:normal}
+#live-party .lc-study .nbp-submit{margin:10px 0}
+#live-party button[data-go=front]{background:#26584c;border-color:#96cfb0}
+.fp-hud,.fp-look{position:absolute;inset:0}
+.fp-network{position:absolute;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));padding:3px 6px;background:#0b171fcc;color:#d6ede6;font:600 12px/1.2 system-ui;font-variant-numeric:tabular-nums;max-width:16vw;z-index:1}
+.fp-network:empty{display:none}.fp-network.warn{color:#ffce76}
+.fp-kit,.fp-use{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);padding:6px 14px;background:#0b171fcc;border-radius:5px;font-weight:600;white-space:nowrap}
+.fp-use{max-width:76vw;white-space:normal;text-align:center;line-height:1.4;bottom:29%;color:#ffe5a8}.fp-use:empty{display:none}
+.fp-reticle{position:absolute;left:50%;top:50%;width:0;height:0}
+.fp-hud.scoped .fp-look{background:radial-gradient(circle,transparent 37vmin,#080a0ed9 38vmin)}
+#live-camp .fp-enter{position:absolute;top:57%;left:50%;transform:translate(-50%,-50%);background:#17352dee;border:1px solid #afdeb3;z-index:5}
+.lc-first .lc-round span,.lc-first .lc-pad,.lc-first .lc-pulse,.fp-touch{display:none}
+#live-camp.lc-first .lc-round:after{content:"WASD move · Right mouse aim · Left mouse fire · R reload · F aid · 1–5 gear · Esc menu";width:max-content;max-width:95vw;font-size:12px;bottom:8px}
+@media(pointer:coarse){
+  .fp-look{pointer-events:auto;touch-action:none}
+  .lc-first .lc-pad{display:grid}.lc-first .lc-pulse{display:block}
+  #live-camp.lc-first .lc-round:after{display:none}
+  .fp-touch{position:absolute;z-index:3;display:grid;grid-template-columns:repeat(2,auto);bottom:116px;right:3%;gap:4px}
+  #live-camp .fp-touch button{font-size:12px;touch-action:none;padding:7px}
+  #live-camp .fp-touch button[hidden]{display:none}
+  .fp-kit{bottom:6px;font-size:11px;white-space:normal;max-width:65vw}.fp-touch{max-height:calc(100dvh - 126px);overflow:auto}
+}
+.lc-mark{position:absolute;right:5vw;bottom:calc(max(26px,env(safe-area-inset-bottom)) + 96px)}
+.lc-squad{position:absolute;top:55px;left:10px;padding:6px 10px;text-align:left;color:#91efff;background:#101c28dc;border-radius:6px;white-space:pre-line}
+.lc-squad:empty{display:none}
+@media(max-width:720px){.lc-squad{top:108px;font-size:11px;max-height:74px;overflow:hidden}.lc-field .lc-round strong{margin-top:46px}}
+@media(max-width:720px){.lc-field .lc-round:after{content:"Hold Fire to attack or revive"}}
+#live-camp :is(button,input),#live-party,.lc-pad{pointer-events:auto}
+#live-camp button,#live-camp input{font:inherit;cursor:pointer;color:#fff2d8;border:1px solid #907450;background:#182a35f5;border-radius:7px;padding:10px 14px}
+#live-camp button:hover,#live-camp button:focus-visible{border-color:#ffda8b;background:#354853}
+#live-party{margin:auto;width:min(460px,94vw);max-height:91dvh;overflow:auto;border:1px solid #ab8a52;border-radius:14px;padding:22px;background:linear-gradient(140deg,#253945,#101c28);box-shadow:0 24px 80px #000a;color:inherit;text-align:left}
+#live-party::backdrop{background:#080e18b8}
+#live-party header,.lc-private div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#live-party header small{letter-spacing:2px;color:#ffda8b}
+#live-party header button{padding:3px 10px}
+#live-party h2,#live-party h3{font:600 28px Georgia,serif;margin:8px 0;color:#ffdf9d}
+#live-party h3{font-size:20px;margin-top:15px}
+#live-party p{color:#d8e0e1;font-size:14px;margin:9px 0}
+#live-party [role=status]{font-weight:bold;font-size:16px;color:#92f5da}
+#live-party .lc-wait{padding:14px;margin:12px 0;border:1px solid #79958c;border-radius:9px;background:#12252a}
+#live-party .lc-wait progress{width:100%;height:8px;accent-color:#92f5da}
+#live-party .lc-wait small{display:block;color:#d0e5df;font-variant-numeric:tabular-nums;margin-top:7px}
+#live-party .lc-wait p{margin-bottom:0}
+#live-party button:not(header button){display:block;width:100%;margin-top:7px;text-align:left}
+#live-party button small{display:block;color:#b8ced7}
+#live-party button[data-go=connect],#live-party button[data-go=bellwatch]{background:#77451c;border-color:#edbc69}
+#live-party input{min-width:0;width:70%;text-transform:uppercase;margin-top:7px}
+#live-party .lc-private div button{width:auto}
+.lc-toggle{position:absolute;top:env(safe-area-inset-top,0);margin-top:8px;left:50%;transform:translateX(-50%);z-index:4}
+#live-camp .lc-toggle.lc-local{width:max-content;max-width:90vw;background:#10232aeb;color:#f3dfb6;border-color:#b49661;padding:8px 14px;font-size:13px;box-shadow:0 2px 12px #0004}
+#live-camp .lc-toggle.lc-local::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#f4bf69;margin:0 8px 1px 0}
+#live-party .lc-prep{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 6px}
+#live-party .lc-prep button:last-child{grid-column:1/-1;text-align:center;background:#26584c;border-color:#96cfb0}
+.lc-tag{position:absolute;top:0;left:0;background:#0b1c29db;white-space:nowrap;padding:2px 7px;font-weight:bold;border-radius:4px;font-size:13px;z-index:2}
+#live-camp canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#live-camp canvas.fp-map{inset:8% auto auto 50%;transform:translateX(-50%);width:min(76vh,94vw);height:min(76vh,94vw);border:2px solid #ffe5a8;background:#122733}
+.fp-hud:has(.fp-map:not([hidden])) .fp-use{bottom:8%;max-width:95vw;white-space:normal}
+.lc-round{position:absolute;inset:0;text-align:center;z-index:3}
+.lc-round strong,.lc-round span{display:block;width:max-content;margin:auto;background:#10212bf2;padding:4px 14px;border-radius:5px}
+.lc-round strong{margin-top:60px;color:#ffe3a6;font:700 21px Georgia}
+.lc-pad,.lc-pulse{position:absolute;bottom:max(26px,env(safe-area-inset-bottom));touch-action:none!important;user-select:none}
+.lc-pad{left:5vw;display:grid;place-items:center;height:94px;width:94px;border:2px solid #ffeaad94;border-radius:50%;background:#142a359e}
+.lc-pad i{width:34px;height:34px;border-radius:50%;background:#f9dea8}
+#live-camp button.lc-pulse{right:5vw;background:#784626ed;border:2px solid #ffdb8b;font-weight:bold;border-radius:50%;height:84px;width:84px}
+.lc-round:after{content:"Hold the gold ring  ·  WASD to move  ·  Space to pulse";position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#0f1b26eb;padding:7px 12px;border-radius:5px}
+@media(pointer:coarse),(max-width:720px){.lc-round:after{content:"Hold the gold ring";font-size:12px;bottom:8px}.lc-round strong{font-size:16px}.lc-tag{font-size:11px}}
+
+#live-party .lc-voice .mic-options{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:center;
+  margin-block:8px;padding:8px;border:1px solid #8f7957;border-radius:6px
+}
+#live-party .lc-voice .mic-options :is(label,small){grid-column:1/-1;min-width:0}
+#live-party .lc-voice .mic-options :is(input,select,meter){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin:0}
+#live-party .lc-voice .mic-options :is(input,select,button){min-height:44px}
+#live-party .lc-voice .mic-options button:not(header button){padding:5px;margin:0;text-align:center;white-space:normal}
+#live-party .lc-voice .mic-options meter{height:24px}
+/* Keep the complete touch deck reachable without dragging over fire-on-press
+   buttons. The largest page has 17 actions, including its page switch. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+  body:has(#live-camp.lc-first) #fieldwork{z-index:1202}
+  body:has(#live-camp.lc-first) #fieldwork:not(.open){top:58px;max-width:27vw}
+  body:has(#live-camp.lc-first) #fieldwork.closed button{min-height:40px}
+  body:has(#live-camp.lc-first) #fieldwork.open{touch-action:pan-y;overscroll-behavior:contain}
+  #live-party{padding:12px 16px}
+  #live-party :is(.lc-voice,.lc-social) summary{min-height:44px;line-height:44px}
+  #live-party :is(.lc-voice,.lc-social) select,
+  body>div:has(>select[aria-label="Voice channel"]) select{
+    min-height:44px;max-width:100%;border:1px solid #8f7957;border-radius:6px;
+    padding:5px 8px;background:#172d36;color:#ffedcb;font:14px system-ui;pointer-events:auto
+  }
+  #live-party .lc-voice details>button:not(header button){
+    display:inline-block;width:32%;padding:6px;min-height:44px;text-align:center
+  }
+  #live-party .lc-voice .mix{
+    margin-block:6px;display:grid;grid-template-columns:1fr 1fr;gap:5px;align-items:center
+  }
+  #live-party .lc-voice .mix button:not(header button){margin:0;text-align:center}
+  #live-party .lc-voice .mix output{grid-column:1/-1}
+  #live-party .lc-voice .people label{display:flex!important;align-items:center;justify-content:space-between}
+  #live-party .lc-voice .people input{min-height:36px;margin:0}
+  body>div:has(>select[aria-label="Voice channel"]){
+    top:max(4px,env(safe-area-inset-top))!important;
+    left:max(4px,env(safe-area-inset-left))!important;
+    max-width:39vw!important
+  }
+  body>div:not([hidden]):has(>select[aria-label="Voice channel"]){
+    display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px
+  }
+  body>div:has(>select[aria-label="Voice channel"]) output{grid-column:1/-1;grid-row:2}
+  body>div:has(>select[aria-label="Voice channel"]) button:nth-last-child(2){grid-row:1;grid-column:3}
+  body>div:has(>select[aria-label="Voice channel"]) button:last-child{grid-column:1/-1}
+  body>div:has(>select[aria-label="Voice channel"]) button{
+    min-height:44px;min-width:44px;border-radius:6px;background:#193640;
+    border:1px solid #b09059;color:#ffedcb
+  }
+  body>div:has(>select[aria-label="Voice channel"]) output{
+    overflow-wrap:anywhere;max-height:2.6em;overflow:hidden
+  }
+  #live-camp.lc-first .fp-touch{
+    right:max(5px,env(safe-area-inset-right));bottom:calc(max(26px,env(safe-area-inset-bottom)) + 89px);
+    max-height:calc(100dvh - 120px);gap:2px;width:min(36vw,231px);
+    grid-template-columns:repeat(3,minmax(0,1fr))
+  }
+  #live-camp.lc-first .fp-touch button{
+    height:clamp(28px,calc((100dvh - 134px)/6),44px);padding:1px 2px;
+    min-width:0;font-size:11px;line-height:1.1;white-space:normal;overflow-wrap:anywhere
+  }
+  #live-camp.lc-first .lc-round strong{
+    font-size:13px;max-width:32vw;white-space:normal;line-height:1.2;
+    margin-left:30vw;padding:4px 6px
+  }
+  body:has(>div:not([hidden])>select[aria-label="Voice channel"]) #live-camp .lc-round strong{
+    margin-top:82px
+  }
+  body:has(>div:not([hidden])>select[aria-label="Voice channel"]) #live-camp.lc-first .lc-squad{
+    top:124px;max-height:calc(100dvh - 246px)
+  }
+  #live-camp.lc-first .lc-squad{
+    max-width:45vw;top:110px;font-size:11px;line-height:1.25;max-height:76px;
+    overflow-y:auto;pointer-events:auto;touch-action:pan-y
+  }
+  body:has(#live-camp.lc-first)>aside:has(>output+button+button+div){
+    z-index:1201!important;right:40vw!important;top:auto!important;
+    bottom:54px;max-width:36vw!important
+  }
+  body:has(#live-camp.lc-first)>aside:has(>output+button+button+div)>div{
+    position:absolute;bottom:100%;right:0;width:min(50vw,270px)
+  }
+}
+#live-party .lc-direct{border:1px solid #849c8b;border-radius:9px;background:#142d30;padding:12px}
+#live-party .lc-direct summary{cursor:pointer;font-weight:700;color:#ffdb95}
+#live-party .lc-direct fieldset{border:0;padding:0;margin:0;min-width:0}
+#live-party .lc-direct label,#live-party .lc-direct output{display:block;margin-top:9px;font-size:14px}
+#live-party .lc-direct :is(select,textarea){display:block;margin-top:4px;width:100%;box-sizing:border-box;background:#112028;border:1px solid #688478;color:#ffefca;padding:8px;border-radius:5px;font:inherit}
+#live-party .lc-direct input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+#live-party .lc-direct output{color:#92f5da}
+
+#live-party .lc-access:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;color:#f4cf83}
+#live-party #lc-visibility{background:#102328;color:#fff3d7;font:inherit;border:1px solid #78958a;border-radius:6px;padding:8px;min-height:42px}

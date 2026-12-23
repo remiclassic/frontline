@@ -1,0 +1,404 @@
+/* Scale menu surfaces independently of the combat HUD, map and touch controls. */
+:root { --menu-fit:var(--menu-scale,1) }
+@media (max-width:1450px), (max-height:830px) {
+  :root { --menu-fit:min(1.1,var(--menu-scale,1)) }
+}
+@media (max-width:1100px), (max-height:600px) {
+  :root { --menu-fit:clamp(.9,var(--menu-scale,1),1) }
+}
+#ui > .screen:is(#menu,#pause,#deploy,#results,#modal) { zoom:var(--menu-fit) }
+#ui #modalBox, #ui #pause .box { max-width:100%;max-height:100% }
+#ui #pause .box { overflow:auto }
+#ui #modal:has(#modalBox[data-page=settings]) { zoom:var(--menu-scale,1) }
+/* Keep the slider on the same row as the preview crosses column breakpoints. */
+#ui #modalBox .settings-page .srow:has(#opt-menuScale,#opt-hudScale) {
+  grid-column:1/-1;
+  grid-template-columns:minmax(82px,18%) minmax(60px,1fr) 50px;
+}
+#ui #modalBox[data-page=settings] .settings-page > small {color:var(--dim);line-height:1.4;margin-block:6px}
+
+/* Leave the heading and categories in reach while a long section scrolls. */
+#ui #modalBox[data-page=settings] {
+  display:grid;
+  grid-template: auto minmax(0,1fr) / clamp(116px,18vw,190px) minmax(0,1fr);
+  width:min(100%,1160px);
+  height:min(94dvh,780px);
+  max-height:100%;
+  gap:0 clamp(10px,2vw,28px);
+  overflow:hidden;
+}
+#ui #modalBox[data-page=settings] > .book-heading {grid-column:1/-1}
+#modalBox[data-page=settings] nav, #modalBox .settings-page {
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  padding:3px 6px 6px 3px;
+}
+#modalBox[data-page=settings] nav {
+  display:flex;
+  flex-direction:column;
+  margin:0;
+  gap:5px;
+  border-right:1px solid var(--royal-rule);
+}
+#modalBox[data-page=settings] nav button {
+  flex:none;
+  min-height:clamp(38px,10dvh,50px);
+  border:1px solid transparent;
+  border-radius:5px;
+  padding:5px 8px;
+  text-align:left;
+  color:var(--royal-text);
+  font:600 clamp(13px,1.1vw,16px) var(--font);
+}
+#modalBox[data-page=settings] nav button:hover {background:var(--royal-tile)}
+#modalBox[data-page=settings] nav [aria-pressed=true] {
+  background:var(--royal-active);
+  border-color:var(--royal-rule);
+  color:var(--royal-gold);
+}
+#ui #modalBox .settings-page:not([hidden]) {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));
+  align-content:start;
+  column-gap:24px;
+}
+#modalBox .settings-page > :not(.srow),
+#modalBox .settings-page .srow:has(.seg button + button) {grid-column:1/-1}
+#ui #modalBox .settings-page .srow:has(input[type=range]) {
+  grid-template-columns:minmax(100px,36%) minmax(60px,1fr) 50px;
+  gap:6px;
+  min-height:44px;
+}
+#ui #modalBox .settings-page .seg button {flex:1 1 auto;min-height:36px}
+#ui #modalBox .settings-page .seg:has(button + button) button {min-width:70px}
+#modalBox .settings-page label small {display:block;color:var(--dim)}
+#modalBox .settings-page table {width:100%;table-layout:fixed;overflow-wrap:anywhere}
+#modalBox .settings-page td:last-child {width:50%}
+@media (max-width:520px) {
+  #ui #modalBox[data-page=settings] {
+    grid-template:auto auto minmax(0,1fr) / minmax(0,1fr);
+  }
+  #modalBox[data-page=settings] nav {
+    flex-direction:row;
+    flex-wrap:wrap;
+    border-right:0;
+    border-bottom:1px solid var(--royal-rule);
+  }
+}
+
+@media (orientation:landscape) {
+  #ui #pause .box {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    width:min(100%,850px);
+    max-height:100%;
+    margin:auto;
+  }
+  #ui #pause :is(h2,#storyPause,.primary) {grid-column:1/-1;max-width:none}
+  #ui #pause .btn {min-width:0;white-space:normal;min-height:43px}
+  #ui #pause .primary {justify-content:center}
+  .touch #ui #pause .btn:last-child {grid-column:auto}
+  #ui #modalBox[data-page=keys] {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));
+    width:min(100%,1220px);
+    gap:0 clamp(12px,2vw,30px);
+    align-content:start;
+  }
+  #modalBox[data-page=keys] > :not(.srow) {grid-column:1/-1}
+  #ui #modalBox[data-page=keys] .srow .seg {min-width:76px;max-width:110px}
+  #ui #modalBox[data-page=keys] .srow button {min-height:36px}
+
+  #ui #modalBox:is([data-page=ops],[data-page=scen],[data-page=browse],[data-page=custom],
+    [data-page=stats],[data-page=battle],[data-page=abilities],[data-page=class],[data-page=kits]) {
+    width:min(100%,1280px);
+    max-height:min(100%,94dvh);
+  }
+  #ui #modalBox :is(.lbgrid,.opgrid) {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));
+  }
+  #ui #modalBox .sclist {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,490px),1fr));
+    gap:10px;
+  }
+  #ui #modalBox .scitem {flex-wrap:wrap}
+  #ui #modalBox .scitem > div {min-width:min(160px,100%);overflow-wrap:anywhere}
+  #ui #modalBox:is([data-page=custom],[data-page=stats]) .medals {
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,146px),1fr));
+  }
+  #ui #modalBox[data-page=abilities] .ap-options {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));
+  }
+  #ui #modalBox[data-page=battle] {
+    display:grid;
+    grid-auto-rows:max-content;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-content:start;
+    gap:4px 24px;
+  }
+  #modalBox[data-page=battle] > :not(.srow),
+  #modalBox[data-page=battle] > .srow:has(.seg :nth-child(4),.fleet,[data-k=mode]) {grid-column:1/-1}
+  #ui #modalBox[data-page=battle] .srow .seg button {flex:1 1 auto;min-height:36px}
+  #ui #modalBox[data-page=battle] .srow .seg:not(.fleet) button {min-width:62px}
+
+  /* Keep the chapter objective beside its introduction, with the full index below. */
+  #ui #modalBox[data-page=story] {width:min(100%,1200px);max-height:min(100%,93dvh)}
+  .nb-book:has(.nb-banner) {
+    display:grid;
+    grid-template-columns:minmax(0,46fr) minmax(0,54fr);
+  }
+  .nb-book:has(.nb-banner) > :not(.nb-banner,.nb-content) {grid-column:1/-1}
+  .nb-book .nb-banner {
+    padding:clamp(12px,2vw,28px);
+    background-image:linear-gradient(90deg,#0e241ff5,#102721ba),var(--nb-image);
+  }
+  .nb-book .nb-banner > div {max-width:100%}
+  .nb-book .nb-banner + .nb-content {min-width:0}
+  .nb-book .nb-library {grid-column:1/-1;padding-top:0}
+  .nb-book .nb-index {grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+  .nb-book .nb-options {grid-template-columns:1fr}
+  .nb-book .nb-entry {overflow-wrap:anywhere}
+  .nb-book .nb-difficulty {flex-wrap:wrap}
+  .nb-book .nb-top {position:sticky}
+}
+
+@media (orientation:landscape) and (max-width:950px) {
+  #ui #modalBox[data-page=battle] > .srow:not(:has(.seg :nth-child(4),.fleet,[data-k=mode])) {
+    grid-template-columns:minmax(0,1fr);
+    gap:4px;
+    align-content:end;
+    .seg {grid-column:1}
+  }
+}
+
+@media (orientation:landscape) {
+  #ui #menu .menu-col {
+    width:min(100%,max(78vw,930px),1350px);
+    max-width:100%;
+    padding:clamp(10px,3vh,42px) clamp(12px,3vw,50px);
+  }
+  #ui #menu .mgrid {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));
+  }
+  #ui #menu .mtile {min-width:0;white-space:normal}
+  #ui #menu .mtile span {min-width:0;overflow-wrap:anywhere}
+  .touch #ui #menu .menu-col {width:min(100%,1180px);padding:0}
+  .touch #ui #menu .mgrid {grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+  .touch #ui #menu nav {margin:0}
+  .touch #ui #menu .mtile b {font-size:clamp(12px,1.6vw,16px)}
+  .touch #ui #menu .mtile svg {width:20px;height:20px;flex:none}
+}
+
+/* Device data, sharing and in-match menus. */
+@media (orientation:landscape) {
+  #ui #modalBox:is([data-page=about],[data-page=packages],[data-page=arsenal],
+    [data-page=pack],[data-page=squads]) {
+    width:min(100%,1100px);
+    max-height:min(100%,94dvh);
+  }
+  #modalBox :is(.about-columns,.package-columns,.pack-skills) {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:12px clamp(12px,2vw,26px);
+  }
+  #modalBox .pack-skills:empty {display:none}
+  #modalBox .pack-skills {grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+  #modalBox .pack-grid button {white-space:normal;overflow-wrap:anywhere}
+  #modalBox .about-columns section {min-width:0;overflow-wrap:anywhere}
+  #modalBox .about-columns .btnrow {flex-wrap:wrap;gap:6px}
+  #modalBox .about-columns .ghost {min-height:38px;white-space:normal}
+  #modalBox .about-columns [data-act=saveClear] {color:#ffb9ab;border-color:#b27367}
+  #modalBox .package-columns {grid-template-columns:minmax(150px,1fr) minmax(0,2fr)}
+  #modalBox .package-columns :is(.acts,.pkmeta) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(154px,100%),1fr))}
+  #modalBox .package-columns :is(button,input) {min-width:0;min-height:38px;white-space:normal}
+  #modalBox .package-columns .pkrow {overflow-wrap:anywhere}
+  #ui #modalBox .sqm {gap:12px}
+  #ui #modalBox .sqm-list {width:clamp(160px,27%,300px)}
+  #ui #modalBox .sqm-main {min-width:0}
+  #ui #modalBox .sqm :is(.sqm-list,.sqm-main) {max-height:calc(87dvh - 74px);scrollbar-width:thin}
+  #ui #modalBox .sqm .sq-row {flex-wrap:wrap}
+  #ui #modalBox .sqm .srow .seg {grid-column:2;flex-wrap:wrap}
+  #ui #modalBox .sqm :is(select,input,.chip) {min-width:0;max-width:100%;min-height:35px}
+  #ui #modalBox .arsenal .rack-items {grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr))}
+}
+
+/* Keep the viewfinder clear and put the wheel instructions beside the ring. */
+@media (orientation:landscape) and (max-height:540px) {
+  #ui #modal #modalBox[data-page=field-emotes] {
+    width:min(96%,calc(88dvh + 212px));
+    font-size:clamp(11px,3.25dvh,15px);
+  }
+  .field-wheel {display:grid;grid-template-columns:min(88dvh,60%) minmax(0,1fr);gap:12px;align-items:center}
+  .field-wheel footer {flex-direction:column;align-items:stretch;margin:0;gap:12px;padding:12px}
+  .field-wheel footer span {font-size:13px;margin-top:6px}
+  #ui #modalBox .field-wheel footer button {min-height:42px}
+  .field-signal svg {width:2.5em;height:2.5em}
+  #ui .field-feature .portrait-frame {--face-size:2.45em}
+  .field-feature strong {font-size:1.12em}
+  #photoMode {padding-inline:max(6px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right))}
+  #photoMode > div {width:min(100%,730px);flex-wrap:nowrap}
+  #photoMode label {display:flex;gap:4px;align-items:center;flex:1;min-width:0}
+  #photoMode input {width:100%;min-width:0;height:36px}
+  #photoMode :is(button,select) {min-height:42px}
+}
+
+/* Editor panels are mounted outside the menu and carry their own inline stylesheet. */
+#editor #edTop, #editor #edBar {overflow-x:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#editor #edTop > :not(.ed-grow) {flex:none}
+#editor #edTop [data-ed=exit] {position:sticky;right:0;background:#21242a;box-shadow:-4px 0 8px #080a0d}
+#editor #edModal {
+  --dialog-pad:clamp(9px,1.3vw,18px);
+  width:min(96vw,1080px);
+  max-height:92dvh;
+  padding:var(--dialog-pad);
+  scrollbar-width:thin;
+  scroll-padding-top:56px;
+}
+#editor #edModal > .ed-row:first-child {
+  position:sticky;top:calc(-1 * var(--dialog-pad));z-index:2;
+  background:#171c25;border-bottom:1px solid var(--royal-rule);
+  padding-block:6px;margin-top:calc(-1 * var(--dialog-pad));
+}
+#editor #edModal .ed-row {flex-wrap:wrap}
+#editor #edModal .ed-layer-options {
+  flex:1 1 280px;min-width:0;display:grid;gap:6px 14px;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));
+}
+#editor .ed-layer-options > :is(p,div,.ed-f:has([data-ly=bg0])) {grid-column:1/-1}
+#editor #edModal .ed-f {display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0}
+#editor #edModal .ed-f :is(input:not([type=checkbox]),select) {flex:1 1 130px;min-width:0;max-width:100%;margin:0}
+#editor #edModal :is(button,select,input:not([type=checkbox])) {min-height:34px;white-space:normal;overflow-wrap:anywhere}
+#editor #edModal .ed-thumb {min-width:0;overflow-wrap:anywhere}
+#editor #edModal textarea {height:clamp(90px,46dvh,490px)}
+#editor #edModal .ed-thumbs {grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+#editor :is(#edLeft,#edRight) .ed-row {flex-wrap:wrap}
+#editor :is(#edLeft,#edRight) .ed-row :is(input,select) {max-width:100%}
+@media (max-height:500px) {
+  #editor #edModal .ed-thumb img {max-height:85px;object-fit:contain}
+  #editor #edModal textarea {height:31dvh}
+}
+
+/* On a short screen keep the results actions in reach while rewards scroll. */
+@media (orientation:landscape) {
+  #ui #results:is(.huntResults,.wfReport) :is(.huntBook,.wfBook) {
+    width:min(100%,1080px);
+    max-height:min(96dvh,100%);
+    scroll-padding-bottom:74px;
+  }
+  #ui #results:is(.huntResults,.wfReport) footer {
+    position:sticky;bottom:0;z-index:2;background:#10161e;
+    padding:8px 10px;flex-wrap:wrap;
+  }
+  #ui #results.ffReport .ffBook {width:min(100%,1100px)}
+  #ui #results.hnReport .hnRecap {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);
+    align-items:center;gap:clamp(12px,2vw,28px);width:min(100%,1150px);
+    padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));
+  }
+  #ui #results.hnReport :is(.hnBoard,.hnReward,.hnStats) {width:100%;min-width:0}
+  #ui #results.hnReport .hnBoard table {width:100%;table-layout:fixed}
+  #ui #results.hnReport .hnBoard :is(td,th) {white-space:normal;overflow-wrap:anywhere}
+  #ui #results.hnReport .hnPerformance {min-width:0}
+  #ui #results.hnReport .hnStats span {display:block}
+}
+@media (orientation:landscape) and (max-width:760px) {
+  #ui #results.hnReport .hnStats {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:6px}
+  #ui #results.hnReport .hnBoard :is(td,th) {padding-inline:2px;font-size:11px}
+  #ui #results.hnReport .hnReward {padding:6px;gap:6px}
+  #ui #results.hnReport .hnReward .hnMask {width:38px}
+  #ui #results.hnReport h1 {font-size:29px}
+  #ui #results.hnReport p {font-size:14px}
+}
+.touch #editor #edBar[data-points] {height:44px;background:#141921;gap:8px}
+.touch #editor #edBar[data-points] button {min-height:38px}
+.touch #editor #edBar [data-ed=road-finish]:enabled {background:var(--royal-active);border-color:var(--royal-gold)}
+.touch #editor:has(#edBar[data-points]) :is(#edLeft,#edRight) {bottom:calc(var(--b) + 89px)}
+body:has(#editor.show #edModal.show) .tg-award {visibility:hidden}
+#photoMode input[type=range] {background:transparent;cursor:pointer}
+
+/* Retain the side-by-side report at narrow landscape widths. */
+@media (orientation:landscape) and (min-width:550px) and (max-height:550px) {
+  #ui #results.huntResults .huntBook {padding:9px 14px}
+  #ui #results.huntResults .huntRank {width:38%;display:block;min-width:0}
+  #ui #results.huntResults .huntBook section {
+    grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;margin-top:10px;
+  }
+  #ui #results.huntResults .huntSummary {width:100%}
+  #ui #results.huntResults .huntBook section > div+div {padding:0;border:0}
+  #ui #results.huntResults .huntBook p {font-size:13px;line-height:1.3;margin-top:5px}
+  #ui #results.huntResults .huntBook footer {padding:5px 0;margin-top:9px}
+  #ui .wfBook .wfPlan {
+    display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;padding:10px 15px;
+  }
+  #ui .wfBook .wfPlan aside {padding:0 0 0 12px;border-left:1px solid var(--line)}
+  #ui .wfBook footer .wfGo {flex:1 1 auto}
+  #ui #results.wfReport .wfBook header > div {width:76%;padding:9px 14px}
+  #ui #results.wfReport .wfBook h2 {font-size:24px;margin:3px 0}
+  #ui #results.wfReport .wfBook footer button {min-height:40px;padding-inline:7px}
+  #ui #results.ffReport .ffBody {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #ui #results.ffReport .ffBody section {overflow:auto}
+}
+#editor #edModal .ed-layer-options div.ed-f > label {
+  display:flex;align-items:center;gap:5px;flex:1 0 min(145px,100%);min-height:32px;
+}
+#editor #edModal input[type=checkbox] {width:17px;height:17px;flex:none;accent-color:var(--royal-gold)}
+@media (max-width:1500px) {
+  body:not(.touch) #editor #edTop {gap:3px;scroll-padding-right:56px}
+  body:not(.touch) #editor #edTop button {padding-inline:5px;letter-spacing:normal;min-height:32px}
+}
+
+/* Keep mode information in the free space between health and system controls. */
+.touch #hud :is(#huntHud,#ffHud) {
+  top:var(--t); left:var(--hud-start); right:var(--hud-end); transform:none;
+  width:auto; min-width:0; max-width:420px; margin-inline:auto;
+  font-size:11px; line-height:1.2; padding:4px 6px;
+}
+.touch #huntHud > div:first-child {padding:0; gap:3px; flex-wrap:wrap}
+.touch #huntHud svg,.touch #ffHud i {display:none}
+.touch #huntHud strong {font-size:14px}
+.touch #huntHud .valleyStep {padding:2px 0}
+.touch #huntHud .huntArmor {flex-wrap:wrap}
+.touch #hud #ffHud span {font-size:10px}
+.touch #ui.wild #hud #wfHud {max-width:calc(var(--map) + var(--powers-w)); line-height:1.25}
+.touch:has(#abilityBar:not([hidden]) .ability-shield:not([hidden])) #ui #hud :is(#ironStatus,#wfHud,#train) {
+  top:calc(var(--t) + var(--map) + 25px);
+}
+body:not(.touch) #hud:has(#capture:not(.hidden)) #modeLine {display:none}
+body:not(.touch):has(#modeLine:not(:empty),#capture:not(.hidden)) #hint {top:33%}
+.touch #hud #modeLine {
+  width:min(42vw,calc(100vw - var(--hud-start) - var(--hud-end)))!important;
+  overflow-wrap:anywhere;
+}
+@media(max-width:1050px) {
+  .touch #hud .hud-top {left:var(--hud-start);right:var(--hud-end);transform:none}
+  .touch #hud #modeLine {width:100%!important}
+}
+.touch #hud #vehHud {max-width:calc(100vw - 8.2 * var(--pad) - 4 * var(--gap) - 2 * max(var(--l),var(--r)))}
+.touch #ui #hud #toast, .touch #ui.frostfall #hud #toast {
+  top:calc(var(--t) + var(--map) + 6px); left:var(--hud-start); right:calc(var(--r) + 158px);
+  width:auto; margin-inline:auto; transform:none; max-width:340px; line-height:1.2;
+  background:#13191fe6; border-radius:6px; padding:4px; white-space:normal;
+}
+.touch #hud #toast b {font-size:13px;letter-spacing:.04em}
+.touch #hud #toast i {font-size:10px;letter-spacing:.03em;display:block;color:#fff1d3}
+.touch:has(#ironStatus) #hint {left:var(--hud-start);right:calc(var(--r) + 158px);transform:none;width:auto;margin:auto}
+body:not(.touch) #hint {max-width:min(38vw,520px)}
+body:not(.touch) #hud:has(#modeLine:not(:empty),#capture:not(.hidden)) #toast {top:max(31%,170px)}
+body:not(.touch) #ui.wild #hud #wfHud {top:216px}
+body:not(.touch):has(#hud.messages) #hint {visibility:hidden}
+/* Reserve a central column for pickups, including long equipped item names. */
+body:not(.touch) #hud #weapon {max-width:min(28%,calc(50% - 182px))}
+body:not(.touch) #hud .hud-top .tick .bar {max-width:clamp(50px,calc(50vw / var(--hud-zoom,1) - 445px),130px)}
+/* Practice keeps both lean buttons visible, so Use belongs between the thumbs. */
+#touch.training.m-foot .t-ctx {
+  left:33vw;right:33vw;bottom:var(--b);max-width:none;justify-content:center;
+}
+.touch #ui.hollow #hud #toast {
+  width:auto; top:max(104px,calc(var(--t) + var(--map) + 10px));
+}
+.touch #ui.hollow #hud #toast b {font-size:13px}
+.touch #ui.hollow #hud #toast i {padding:2px;letter-spacing:.02em}
+#touch #abilityBar.crowned .crown-stock {width:100%;padding-inline:2px;gap:4px}
+#touch .crown-stock span {gap:2px}

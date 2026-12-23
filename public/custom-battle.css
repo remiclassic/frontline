@@ -1,0 +1,162 @@
+@layer customBattle {
+#modal:has(>#modalBox[data-page=battle]){
+  position:fixed!important;inset:0!important;padding:0!important;margin:0!important;
+  /* Preserve the captain, folded corner and trim on the 1268 x 794 print. */
+  background:#ffe6c3!important;
+  border-image:url(./print/custom-battle.webp) 108 144 24 204 fill /
+    13.6dvh min(11.36vw,18.14dvh) 3.02dvh min(16.09vw,25.69dvh) stretch!important;
+  zoom:1!important;transform:none!important;filter:none!important;
+  &.show{display:block!important}
+  width:100vw!important;height:100dvh!important;
+  &::before,&::after{display:none!important}
+}
+#modalBox[data-page=battle]{
+  --blue:#102740;--cream:#ffeac8;--red:#c9381e;--ink:url(./print/first/ink.webp) #102740;
+  --poster:IronPoster,Impact,sans-serif;--u:min(1vw,1.6dvh);
+  position:absolute!important;inset:13.3% 0 13% 0!important;overflow:auto!important;
+  width:auto!important;height:auto!important;max-height:none!important;max-width:none!important;
+  scrollbar-width:none!important;transform:none!important;contain:none!important;display:block!important;
+  margin:0!important;padding:0!important;background:none!important;border:none!important;box-shadow:none!important;
+  color:var(--blue)!important;clip-path:none!important;backdrop-filter:none!important;filter:none!important;
+  &::before,&::after{display:none!important}
+  & :where(.book-heading,.fieldTabs,.maps,.fieldBrief,.fieldBrief+.srow,.modeHelp,.bacts),
+  & :where(.book-heading,.fieldTabs,.maps,.fieldBrief,.fieldBrief+.srow,.bacts) :where(*:not(svg,svg *)){
+    all:revert!important;box-sizing:border-box!important;margin:0!important;padding:0!important;
+    color:inherit!important;font:inherit!important;
+  }
+  & :where(.book-heading,.fieldTabs,.maps,.fieldBrief,.fieldBrief+.srow,.bacts) :where(*)::before,
+  & :where(.book-heading,.fieldTabs,.maps,.fieldBrief,.fieldBrief+.srow,.bacts) :where(*)::after,
+  & :where(.book-heading,.fieldTabs,.maps,.fieldBrief,.fieldBrief+.srow,.bacts)::before,
+  & :where(.book-heading,.fieldTabs,.maps,.fieldBrief,.fieldBrief+.srow,.bacts)::after{content:none!important}
+  & :where(.book-heading,.fieldTabs,.maps,.fieldBrief,.fieldBrief+.srow,.bacts) :where(button){
+    cursor:pointer!important;border:1px solid var(--blue)!important;background:transparent!important;border-radius:.42vw!important;
+    font:700 calc(1.03 * var(--u))/1 'Segoe UI',sans-serif!important;
+    &:hover{filter:brightness(1.3)!important;text-decoration:underline!important}
+    &:focus-visible{outline:3px solid #ec8728!important;outline-offset:-4px!important}
+  }
+  & .book-heading,& .bacts{position:fixed!important;display:flex!important;align-items:center!important;z-index:5!important;gap:.85vw!important;color:var(--cream)!important}
+  & .book-heading{top:2dvh!important;left:3.1vw!important;right:7.7vw!important;height:11dvh!important}
+  & .book-heading .book-title{letter-spacing:-.045em!important;font:400 calc(4.3 * var(--u))/1 var(--poster)!important;text-transform:uppercase!important;display:flex!important;align-items:center!important;gap:1.2vw!important}
+  & .book-title:before,& .fieldBrief b:before,& [data-act=bstart]:before{
+    content:''!important;display:inline-block!important;transform:skew(-19deg)!important;
+    width:.82em!important;height:.88em!important;background:linear-gradient(90deg,var(--red) 25%,transparent 25% 37%,var(--red) 37% 63%,transparent 63% 75%,var(--red) 75%)!important;
+  }
+  & .book-heading button{display:flex!important;align-items:center!important;justify-content:center!important;gap:.5vw!important;border:0!important;border-radius:0!important;background:var(--cream)!important;color:var(--blue)!important;font:400 calc(1.24 * var(--u)) var(--poster)!important;text-transform:uppercase!important;height:3.8dvh!important;padding:0 1.4vw!important;margin-top:2.4dvh!important}
+  & .book-heading svg{width:1.2em!important;height:1.2em!important;color:inherit!important}
+  & .book-heading [data-act=lists]{margin-left:auto!important}
+  & .book-heading [data-act=battle-options]{background:none!important;color:var(--cream)!important;border:3px solid!important;margin:0 1.1vw 0 0!important;width:calc(4.4 * var(--u))!important;height:calc(4.4 * var(--u))!important;padding:0!important}
+  & [data-act=battle-options] svg{width:73%!important;height:73%!important}
+  & .fieldTabs,& .maps{display:flex!important;align-items:center!important;margin-left:9.2vw!important;width:87.6vw!important;gap:.45vw!important}
+  & .fieldTabs{height:7.65dvh!important}
+  & .fieldTabs span{flex:1!important;border-top:1px solid!important}
+  & .fieldTabs button{height:3.75dvh!important;padding:0 .7vw!important}
+  & .fieldTabs small{margin-left:.3em!important;font-size:.85em!important}
+  & .fieldTabs [data-act=map-scroll]{border-radius:50%!important;width:calc(2.65 * var(--u))!important;height:calc(2.65 * var(--u))!important;background:var(--blue)!important;color:var(--cream)!important;font-size:calc(2 * var(--u))!important;padding:0!important}
+  & .maps{position:relative!important;overflow:auto hidden!important;scrollbar-width:none!important;gap:.95vw!important;padding:0 .75vw!important;height:23.2dvh!important;margin-top:-.82dvh!important;margin-bottom:-.83dvh!important}
+  & .maps .mapcard{flex:none!important;width:9.12vw!important;height:20.95dvh!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;background:var(--ink)!important;color:var(--cream)!important;padding:.5dvh .39vw!important;text-align:left!important;border-radius:.3vw!important;overflow:hidden!important}
+  & .maps .mapcard.on{outline:.28vw solid var(--red)!important;outline-offset:.23vw!important}
+  & .mapcard img{display:block!important;width:100%!important;height:12.5dvh!important;flex:none!important;object-fit:contain!important}
+  & .mapcard b{display:block!important;font:400 calc(1.22 * var(--u))/1 var(--poster)!important;text-transform:uppercase!important;margin:.55dvh 0!important}
+  & .mapcard i{display:block!important;font:500 calc(.88 * var(--u))/1.15 'Segoe UI',sans-serif!important}
+  & .fieldBrief{margin:2.3dvh 3.2vw 0 13.4vw!important;border:2px solid!important;border-radius:.94vw!important;height:16.8dvh!important;display:flex!important;align-items:center!important;gap:1.4vw!important;padding:1.3dvh 1vw!important}
+  & .fieldPhoto{width:19vw!important;height:100%!important;object-fit:cover!important;border-radius:.3vw!important;border:1px solid!important}
+  & .fieldBrief b{font:400 calc(2.85 * var(--u))/1 var(--poster)!important;text-transform:uppercase!important;display:flex!important;align-items:center!important;gap:1vw!important}
+  & .fieldBrief small{display:none!important}
+  & .fieldBrief p,& .fieldFit{font:500 calc(1.1 * var(--u))/1.14 'Segoe UI',sans-serif!important;max-width:42vw!important;margin:.6dvh 0!important}
+  & .fieldFit{font-weight:700!important;margin-top:1.25dvh!important}
+  & .fieldActions{margin-left:auto!important;display:grid!important;align-content:center!important;justify-items:end!important;gap:.5dvh!important;border-left:1px solid!important;height:100%!important;min-width:12.3vw!important}
+  & .fieldActions button,& .bacts button{background:var(--ink)!important;color:var(--cream)!important;clip-path:polygon(.65vw 0,100% 0,100% calc(100% - .65vw),calc(100% - .65vw) 100%,0 100%,0 .65vw)!important;border-radius:0!important;font:400 calc(1.2 * var(--u))/1 var(--poster)!important;text-transform:uppercase!important;padding:0 1.6vw!important;height:4.55dvh!important}
+  & .fieldBrief+.srow{display:grid!important;grid-template-columns:14.3% 1fr!important;align-items:center!important;gap:1vw!important;margin:1.55dvh 3vw 0 16.3vw!important}
+  & .fieldBrief+.srow label{display:flex!important;align-items:center!important;gap:.7vw!important;font:400 calc(1.74 * var(--u)) var(--poster)!important;text-transform:uppercase!important}
+  & .fieldBrief+.srow label:after{content:''!important;flex:1!important;border-top:1px solid!important}
+  & .fieldBrief+.srow .seg{display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:.68dvh .42vw!important}
+  & .fieldBrief+.srow button{min-height:3.55dvh!important;padding:.3dvh .55vw!important}
+  & .fieldBrief+.srow button.on,& .fieldTabs button[aria-pressed=true]{background:var(--red)!important;color:white!important;border-color:var(--red)!important}
+  & .modeHelp{border-block:1px solid!important;margin:2.2dvh 3.2vw 0 16.6vw!important;padding:1.15dvh .5vw!important;font:650 calc(1.03 * var(--u))/1.2 'Segoe UI',sans-serif!important}
+  & .bacts{left:16.1vw!important;right:2.8vw!important;bottom:3.4dvh!important;height:7.6dvh!important}
+  & .bacts [data-act=bstart]{position:relative!important;flex:1!important;background:var(--red)!important;clip-path:polygon(1vw 0,97% 0,100% 50%,97% 100%,0 100%,0 1vw)!important;height:100%!important;font-size:calc(2.45 * var(--u))!important}
+  & .bacts [data-act=bstart]:before{position:absolute!important;left:4%!important;--red:var(--cream);top:28%!important}
+  & .bacts small{display:block!important;font:700 calc(1.13 * var(--u))/1.2 'Segoe UI',sans-serif!important;text-transform:uppercase!important}
+  &:not(.battle-options):has(.modeHelp)>.modeHelp~:not(.bacts){display:none!important}
+  &.battle-options>:is(.fieldTabs,.maps,.fieldBrief,.modeHelp,.fieldBrief+.srow){display:none!important}
+  &.battle-options>:not(.book-heading,.bacts){margin-inline:17vw 4vw!important}
+  &.battle-options .book-title{font-size:0!important}
+  &.battle-options .book-title:after{content:'Battle Settings'!important;font:400 calc(4 * var(--u)) var(--poster)!important}
+  &.battle-options [data-act=battle-options]:before{content:'←'!important;font:700 3vw Arial!important}
+  &.battle-options [data-act=battle-options] svg{display:none!important}
+}
+}
+@layer customBattle {
+#modalBox[data-page=battle]{
+  & .book-heading svg g{fill:currentColor!important}
+  & .book-heading button:after{content:none!important}
+  & .book-heading [data-act=close]{padding-inline:1vw!important}
+  & .book-heading [data-act=lists]{padding-inline:1.75vw!important}
+  & .bacts [data-act=breset]{min-width:7.5vw!important}
+  & .bacts [data-act=bcopy]{min-width:12.8vw!important}
+  & .bacts [data-act=bstart],& .fieldTabs button[aria-pressed=true],& .fieldBrief+.srow button.on{
+    background-color:#d64026!important;
+    background-image:url(./print/first/paper.webp)!important;background-blend-mode:multiply!important;
+  }
+  & .fieldBrief>div:first-of-type{max-height:100%!important;overflow:auto!important;scrollbar-width:thin!important}
+  & .fieldBrief b{letter-spacing:-.025em!important}
+  & .fieldBrief .fieldFit{margin-bottom:0!important}
+  & .fieldTabs button[data-v=all]{text-transform:uppercase!important}
+  & .fieldTabs{overflow:auto hidden!important;scrollbar-width:none!important}
+  & .fieldTabs button{flex:none!important;white-space:nowrap!important}
+  &:not(:has(.modeHelp))>.srow:not(.fieldBrief+.srow){margin-inline:17vw 4vw!important}
+  @media(max-width:1050px),(max-height:600px),(max-aspect-ratio:6/5){
+    --u:clamp(12px,1.45vw,16px);
+    & .fieldTabs{height:54px!important}
+    & .fieldTabs button{height:36px!important;padding-inline:10px!important}
+    & .maps{height:190px!important;gap:10px!important;padding-inline:9px!important;margin-block:0!important}
+    & .maps .mapcard{height:172px!important;width:124px!important;padding:5px!important}
+    & .mapcard img{height:100px!important}
+    & .fieldBrief{height:auto!important;min-height:120px!important;margin-top:8px!important}
+    & .fieldBrief+.srow .seg{grid-template-columns:repeat(3,1fr)!important;gap:5px!important}
+    & .fieldBrief+.srow button{min-height:38px!important}
+    & .book-heading .book-title{font-size:min(4vw,7dvh)!important}
+    & .book-heading button{height:7dvh!important;font-size:min(2vw,4dvh)!important}
+    & .book-heading [data-act=battle-options]{width:min(6vw,9dvh)!important;height:min(6vw,9dvh)!important}
+    & .bacts [data-act=bstart]{font-size:min(3.3vw,4dvh)!important}
+    & .bacts small{font-size:min(1.8vw,2.4dvh)!important}
+    & .bacts button{height:100%!important;font-size:min(2vw,3.5dvh)!important}
+  }
+  @media(max-aspect-ratio:6/5){
+    & .book-heading{left:4vw!important;right:6vw!important}
+    & .book-heading .book-title{font-size:6vw!important}
+    & .book-heading button{font-size:3.3vw!important;height:5dvh!important;margin:0!important}
+    & .book-heading [data-act=battle-options]{width:8vw!important;height:8vw!important;border-width:1px!important}
+    & .fieldBrief{display:grid!important;grid-template-columns:1fr 1fr!important;padding:8px!important}
+    & .fieldBrief>div:first-of-type{grid-column:1/-1!important;grid-row:2!important}
+    & .fieldBrief .fieldPhoto{width:100%!important;height:68px!important}
+    & .fieldActions{border:0!important;justify-items:stretch!important}
+    & .fieldActions button{min-height:38px!important}
+    & .fieldBrief+.srow{display:block!important}
+    & .fieldBrief+.srow label{margin-block:10px!important}
+    & .fieldBrief+.srow .seg{grid-template-columns:repeat(2,1fr)!important}
+    & .bacts{display:grid!important;grid-template-columns:1fr 1fr!important;bottom:2.4dvh!important;height:10dvh!important}
+    & .bacts [data-act=bstart]{grid-column:1/-1!important;font-size:2.3dvh!important}
+    & .bacts small{font-size:1.4dvh!important}
+    & .bacts button{font-size:1.8dvh!important}
+  }
+}
+}
+@layer customBattle {
+  @media(max-aspect-ratio:6/5){
+    #modal:has(>#modalBox[data-page=battle]){
+      border-image:none!important;
+      background:url(./print/first/paper.webp) left bottom/100% 86.7dvh no-repeat,linear-gradient(90deg,#102740 0%,#102740b0 51%,transparent 90%) left top/100% 13.3dvh no-repeat,
+        url(./print/custom-battle.webp) 67% top/auto 100dvh no-repeat,
+        url(./print/first/paper.webp) #ffe7c3!important;
+    }
+    #modalBox[data-page=battle]{
+      & .fieldTabs,& .maps{margin-left:4vw!important;width:92vw!important}
+      & .fieldBrief,& .fieldBrief+.srow,& .modeHelp{margin-inline:4vw!important}
+      & .fieldBrief p,& .fieldFit{max-width:none!important;font-size:14px!important}
+      & .bacts{left:4vw!important;right:4vw!important}
+      &.battle-options>:not(.book-heading,.bacts){margin-inline:4vw!important}
+      & .book-heading [data-act=close] svg{display:none!important}
+    }
+  }
+}

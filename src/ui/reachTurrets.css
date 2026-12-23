@@ -1,0 +1,198 @@
+/* Keep one unscaled projection plane. The sight and contact brackets share
+   the camera's pixel coordinates even with non-default UI scaling. */
+#reachSky {
+  --ink:#0b141be8;--metal:#ffda8f;--hook:#80fff1;--sight:#fff4c7;
+  inset:0;overflow:hidden;pointer-events:none;zoom:1!important;
+  color:#fff6dc;font-weight:650;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000
+}
+#reachSky[hidden],#reachSky [hidden] {display:none!important}
+#reachSky[data-state=locked] {--sight:#ffae80}
+#reachSky[data-state=board],#reachSky[data-state=free],#reachSky[data-state=trip] {--sight:var(--hook)}
+#reachSky [data-state=free],#reachSky[data-state=free] {--hook:#ffca64}
+#reachSky [data-state=trip],#reachSky[data-state=trip] {--hook:#d4afff}
+#reachSky .skyPoint[data-state=board] {--hook:#80fff1}
+#hud:not(.skyMounted) #reachSky > :not(.skyStation) {display:none}
+#hud.skyMounted > :not(#reachSky,.hud-top,#vig,#dmg,#fps),
+#hud.skyMounted .hud-top > :not(#timer),
+body:has(#hud.show.skyMounted) :is(#ironTouch,#hint,#abilityBar) {display:none!important}
+#hud.skyMounted .hud-top {
+  top:max(2.7dvh,var(--t,0px));left:max(2vw,var(--l,0px));right:auto;transform:none;zoom:1!important;
+  z-index:1
+}
+#hud.skyMounted #timer {border:0;background:none;box-shadow:none;padding:0;text-shadow:0 1px 4px #000}
+#hud.skyMounted #timer::before {display:block;color:#fff6dc}
+#hud.skyMounted #fps {top:12dvh}
+body:has(#hud.show.skyMounted) #captions {
+  left:1.5vw;top:19%;bottom:auto;align-items:start;transform:none;max-width:22vw
+}
+.skySeat {
+  position:absolute;inset:0;
+  background:linear-gradient(180deg,#04111ecf,transparent 20%,transparent 77%,#050b13d9),
+    radial-gradient(ellipse farthest-corner,#04122500 68%,#04122582);
+}
+.skyOrder,.skyConsole {
+  position:absolute;left:50%;transform:translateX(-50%);text-align:center;
+  width:max-content;max-width:80vw;isolation:isolate;
+  background:linear-gradient(90deg,transparent,#08161eed 13%,#142733f2 50%,#08161eed 87%,transparent)
+}
+.skyOrder::before,.skyOrder::after,.skyConsole::before {
+  content:"";position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,#af8651 20%,#ffe6ac,#af8651 80%,transparent)
+}
+.skyOrder::after {top:auto;bottom:0}
+.skyOrder {
+  top:max(2.7dvh,var(--t,0px));display:flex;align-items:center;gap:14px;
+  padding:9px 64px 11px;text-align:left;color:var(--metal)
+}
+.skyOrder svg {width:50px;filter:drop-shadow(0 0 8px #e6a54977)}
+.skyOrder strong {font:700 clamp(17px,2.6dvh,24px)/1.18 var(--royal-heading)}
+.skyOrder span {display:block;white-space:pre;color:#f1f6fa;letter-spacing:.065em;font-size:12px;margin-top:3px}
+.skyOrder[data-state=danger] {color:#ffb18c}
+.skyOrder[data-state=trip] {color:#dfc4ff}
+.skyHealth {
+  position:absolute;top:max(2.7dvh,var(--t,0px));right:max(2vw,var(--r,0px));
+  color:#e3fff3;letter-spacing:.05em;font-size:15px
+}
+.skyHealth::before {content:"✚";margin-right:.45em;color:#a0ebc7}
+.skyHealth[data-state=low] {color:#ffab90}
+.skySight {
+  position:absolute;left:50%;top:50%;width:clamp(88px,16dvh,134px);
+  transform:translate(-50%,-50%);color:var(--sight);z-index:2
+}
+.skySight svg {display:block;filter:drop-shadow(0 1px 1.25px #081020) drop-shadow(0 0 4px #64381288)}
+.skyHeat {stroke:#ffb65a}
+.skyHit {display:none;stroke:white}
+#reachSky.hit .skyHit {display:block}
+.skySight b {
+  position:absolute;top:93%;left:50%;transform:translateX(-50%);
+  font:700 11px/1.3 var(--font);padding:2px 7px;white-space:nowrap;
+  text-transform:uppercase;letter-spacing:.095em;background:#091822b8;border-radius:3px
+}
+#reachSky.cooling .skyHeat {stroke:#ff7250}
+#reachSky.cooling .skySight b {color:#ffb18c;background:#4e1615f0}
+.skyConsole {bottom:max(2.8dvh,var(--b,0px));padding:10px 65px;z-index:2}
+.skyAction {font-size:16px;color:var(--sight);line-height:1.3}
+.skyKeys {display:flex;justify-content:center;gap:22px;align-items:center;margin-top:7px}
+.skyKeys span {font-size:13px;letter-spacing:.02em;color:white;white-space:nowrap}
+.skyKeys kbd {
+  display:inline-block;min-width:22px;border-radius:4px;background:#1f2429;
+  padding:2px 5px 3px;border:1px solid #daaa6c;color:#ffdc99;
+  font:700 12px var(--font);box-shadow:inset 0 -2px 0 #785737;margin-right:2px
+}
+.skyProgress {display:none;width:100%;height:4px;margin-top:6px;background:#071119}
+.skyProgress i {display:block;height:100%;transform-origin:left;background:var(--sight)}
+#reachSky.reeling .skyProgress {display:block}
+#reachSky.boarding :is(.skySight,.skyKeys) {display:none}
+
+/* Contacts. A pointed pennant leads off-screen. On-screen airframes use
+   four open corners and a pair of hull/charge bars. Hooks use a ring. */
+.skyTrack,.skyPoint {
+  position:absolute;top:0;left:0;color:var(--hook);
+  display:grid;place-items:center;width:28px;height:28px
+}
+.skyPoint svg {
+  width:100%;height:100%;padding:3px;background:#0b1b26d9;border:1.5px solid currentColor;
+  border-radius:50%;box-shadow:0 0 0 2px #05131e85,0 0 8px #06101999
+}
+.skyPoint.selected svg {background:var(--hook);color:#0b1723;border-color:#fff;box-shadow:0 0 9px var(--hook)}
+.skyPoint.selected:not(.edge) {opacity:.8}
+.skyPoint.centered {visibility:hidden}
+.skyPoint span,.skyTrack span {
+  position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 4px);
+  background:#091622e8;border-radius:3px;font:700 12px/1.25 var(--font);
+  white-space:nowrap;padding:2px 6px;letter-spacing:.025em
+}
+.skyPoint.below span {top:auto;bottom:calc(100% + 4px)}
+.skyStation {width:36px;height:36px;color:var(--metal)}
+.skyStation svg {border-radius:36% 36% 50% 50%;background:#232119ee;padding:2px}
+.skyStation span {color:#ffdc96}
+.skyStation[data-state=raid] svg {color:#ffae86}
+.skyTrack {color:#ff936e;width:42px;height:30px;filter:drop-shadow(0 1px 1px #090e1f)}
+.skyTrack:not(.edge)::before {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(currentColor,currentColor) left top,linear-gradient(currentColor,currentColor) left bottom,
+    linear-gradient(currentColor,currentColor) right top,linear-gradient(currentColor,currentColor) right bottom,
+    linear-gradient(currentColor,currentColor) left top,linear-gradient(currentColor,currentColor) left bottom,
+    linear-gradient(currentColor,currentColor) right top,linear-gradient(currentColor,currentColor) right bottom;
+  background-size:2px 8px,2px 8px,2px 8px,2px 8px,9px 2px,9px 2px,9px 2px,9px 2px;
+  background-repeat:no-repeat
+}
+.skyTrack[data-state=locked] {color:#fff1b3}
+.skyTrack[data-state=incoming] {color:#ff7958}
+.skyTrack > div {position:absolute;bottom:calc(100% + 5px);width:96%;height:5px;background:#10141ccc}
+.skyTrack :is(b,em) {display:block;width:100%;height:3px;background:currentColor;transform-origin:left}
+.skyTrack em {height:2px;background:#83eaff}
+.skyTrack span {font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.skyTrack span:empty,.skyTrack.edge :is(span,div) {display:none}
+.skyTrack i,.skyPoint i {display:none;position:absolute;width:100%;height:100%}
+.skyTrack.edge i,.skyPoint.edge i {display:block}
+.skyTrack.edge i::before,.skyPoint.edge i::before {
+  content:"";position:absolute;top:50%;right:-8px;
+  width:9px;height:9px;transform:translateY(-50%) rotate(45deg);
+  border:solid currentColor;border-width:3px 3px 0 0;filter:drop-shadow(0 1px 2px #070d15)
+}
+.skyTrack.edge i::before {right:12px;width:12px;height:12px}
+.skyTrack.edge i::after {
+  content:"";position:absolute;left:14px;top:50%;width:6px;height:6px;
+  transform:translateY(-50%) rotate(45deg);background:currentColor
+}
+
+/* Reuse the touch layer's fire, leave and pause buttons. The cable has its
+   own face, with the native aim binding, so equipment cannot relabel it. */
+.touch #reachSky .skyKeys {display:none}
+body.touch:has(#hud.show.skyMounted) #touch.m-foot:is([data-sky=parked],[data-sky=boarding]) {
+  > :not(.t-use,.t-fire,.skyCable,.skyLaunch,.t-pause) {display:none!important}
+  > :is(.t-use,.t-fire,.skyCable,.skyLaunch) {display:flex!important;visibility:visible!important}
+  .t-use {
+    left:var(--l);top:var(--t);height:44px;width:60px;
+    color:#ffdc96;border-color:#ffdc96;background:#0b1a27df
+  }
+  .skyCable {
+    bottom:calc(var(--b) + .22 * var(--pad));left:calc(var(--l) + .08 * var(--pad));
+    width:calc(1.7 * var(--pad));height:calc(1.7 * var(--pad));
+    background:linear-gradient(145deg,#205767ee,#0d2735e6);
+    border:2px solid #80fff1;color:#c7fffa;font-size:12px;text-transform:uppercase;
+    box-shadow:inset 0 0 0 4px #091b2466,0 2px 7px #080c15a6
+  }
+  .skyCable.on,.t-use.on {background:#ffda8f;color:#17202b}
+}
+body.touch:has(#hud.show.skyMounted #reachSky.boarding) #touch.m-foot > :not(.t-pause,.t-use) {display:none!important}
+.touch #hud.skyMounted .hud-top {top:calc(var(--t) + 50px);left:var(--l)}
+.touch .skyHealth {top:calc(var(--t) + 50px);font-size:12px}
+.touch #hud.skyMounted #timer {font-size:12px}
+/* Immediately after a transfer, leave a row between the deck report and
+   the newly available Use prompt. */
+.touch #hud:not(.skyMounted):has(#reachSky.atSeat:not([hidden])):not(:has(#reachCall:not(:empty),#reachAlert:not([hidden]))) {
+  #note {top:max(22%,calc(var(--t) + 79px));font-size:11px;letter-spacing:.015em;text-transform:none}
+  #prompt {top:max(35%,calc(var(--t) + 119px))}
+}
+@media(max-width:800px){
+  .touch #hud:not(.skyMounted):has(#reachSky.atSeat:not([hidden])) #capture {
+    left:var(--hud-start);right:var(--hud-end);width:auto;transform:none;letter-spacing:.015em;font-size:10px
+  }
+  .touch #hud.messages:has(#reachSky.atSeat:not([hidden])) #ironStatus,
+  .touch #reachSky.atSeat .skyStation span {display:none}
+}
+@media(max-width:880px),(max-height:540px){
+  .skyOrder {padding:6px 25px 7px;gap:8px;max-width:70vw}
+  .skyOrder strong {font-size:15px}
+  .skyOrder span {font-size:10px;letter-spacing:.035em}
+  .skyOrder svg {width:33px}
+  .skyConsole {max-width:65vw;padding:5px 20px 7px}
+  .skyAction {font-size:13px}
+  .skyKeys {gap:10px;margin-top:3px}
+  .skyKeys span,.skyKeys kbd {font-size:11px}
+  .skySight {width:72px}
+  .skySight b {font-size:10px}
+  .skyTrack {width:31px;height:23px}
+  .skyPoint {width:24px;height:24px}
+  .skyPoint span {font-size:10px;padding:2px 4px}
+  .skyStation {width:30px;height:30px}
+  .skyStation span {font-size:11px}
+}
+@media(max-height:390px) {
+  .skyOrder {padding:3px 23px 4px}
+  .skyOrder strong {font-size:14px}
+  .skyOrder span {margin-top:1px}
+  .skySight {width:65px}
+}

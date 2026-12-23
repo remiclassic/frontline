@@ -1,0 +1,41 @@
+/* Saved playlist IDs are stable across releases. Use the corresponding
+   landscape as a thumbnail while keeping the whole card clickable. */
+#modalBox[data-page=lists]{width:min(900px,94vw)}
+#ui #modalBox .rotationBook .opgrid {
+  grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:14px;
+}
+#ui .rotationBook button[data-act=rotate] {
+  min-height:64px;text-align:left;padding:9px 13px;border-radius:8px;
+  font:700 clamp(15px,1.4vw,19px)/1.2 var(--royal-heading);
+  letter-spacing:0;text-shadow:0 2px 3px #030508;
+  background:linear-gradient(100deg,#12171ffa 7%,#12171fdf 35%,#12171f18 85%),
+    var(--scenery,none) right center / 80% auto no-repeat,var(--royal-tile);
+}
+.rotationBook [data-v="0"]{--scenery:url(/warcamp/valley.webp)}
+.rotationBook [data-v="1"]{--scenery:url(/fields/ashwick.jpg)}
+.rotationBook [data-v="2"]{--scenery:url(/fields/briarwood.jpg)}
+.rotationBook [data-v="3"]{--scenery:url(/warcamp/campaign.webp)}
+.rotationBook [data-v="4"]{--scenery:url(/fields/hollowlands.jpg)}
+.rotationBook [data-v="5"]{--scenery:url(/warcamp/ledger.webp)}
+.rotationBook [data-v="6"]{--scenery:url(/fields/ironwood.jpg)}
+.rotationBook [data-v="7"]{--scenery:url(/fields/ravenspike.jpg)}
+.rotationBook [data-v="8"]{--scenery:url(/fields/skyfall.jpg)}
+.rotationBook p+p{margin-top:6px}
+.rotationBook p b{color:var(--royal-gold)}
+.rotationLine{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.rotationLine b{flex:1;min-width:145px}
+.rotationLine :is(select,button,label){min-height:40px;display:inline-flex;align-items:center;gap:6px}
+.rotationBook .rotationLine:has([data-play=up]){border:1px solid var(--line);border-radius:7px;padding:8px 12px;background:var(--royal-tile)}
+.rotationBook output{color:var(--royal-gold)}
+.rotationBook p{font-size:14px;line-height:1.4}
+.replayEvents{display:flex;gap:5px;overflow-x:auto}
+.replayEvents button{white-space:nowrap;min-height:36px}
+.rotationBook #historyLength{min-height:36px;margin:5px}
+@media(max-width:620px),(max-height:520px){
+  #ui #modalBox .rotationBook .opgrid{gap:6px}
+  #ui .rotationBook button[data-act=rotate]{min-height:42px;padding:7px 9px}
+}
+@media(max-width:530px){
+  #ui #modalBox .rotationBook .opgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rotationBook .opgrid button:last-child:nth-child(odd){grid-column:span 2}
+}

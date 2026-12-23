@@ -1,0 +1,16 @@
+#live-party :is(.lc-guild,.lc-camps){margin-block:8px;overflow-wrap:anywhere;line-height:1.45}
+#live-party :is(.lc-guild,.lc-camps) summary{cursor:pointer;color:#f4cf83;padding:10px 0;min-height:44px;box-sizing:border-box}
+#live-party .lc-guild details{border-top:1px solid #ab8a5244;padding-inline:6px}
+#live-party :is(.lc-guild,.lc-camps) small{display:block;color:#ccdbd8}
+#live-party :is(.lc-guild,.lc-camps) button:not(header button){min-height:44px;white-space:normal}
+#live-party .lc-guild label{display:block;margin-block:6px}
+#live-party .lc-guild :is(input:not([type=checkbox]),select){box-sizing:border-box;width:100%;display:block;text-transform:none;min-height:44px;padding:6px;color:#fff3dc;background:#142833;border:1px solid #79958c;border-radius:5px}
+#live-party .lc-guild label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:44px}
+#live-party .lc-guild input[type=checkbox]{width:22px;height:22px;order:-1;margin:0}
+#live-party .guild-banner{border:1px solid #d6bc77;border-radius:8px;padding:12px;margin-block:12px;color:white}
+#live-party .guild-notice{margin-block:10px;padding:10px 12px;border-left:3px solid #f4cf83;background:#112632}
+#live-party .guild-notice strong{color:#f4cf83}
+#live-party .guild-notice p{margin-block:5px}
+#live-party .guild-line{border-block-start:1px solid #ab8a5255;padding-block:9px}
+#live-party .guild-lines{max-height:28dvh;overflow:auto;overscroll-behavior:contain}
+#live-party .guild-lines p{margin:5px 0}

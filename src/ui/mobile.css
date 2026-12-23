@@ -1,0 +1,560 @@
+/* Phone layout uses CSS pixels for targets and a separate scale for legacy panels. */
+.mobile-expand { display:none }
+body.touch {
+  --l: max(9px,env(safe-area-inset-left));
+  --r: max(9px,env(safe-area-inset-right));
+  --t: max(6px,env(safe-area-inset-top));
+  --b: max(10px,env(safe-area-inset-bottom));
+  --power-size:clamp(44px,11dvh,52px);
+  --powers-w:calc(3 * var(--power-size) + 42px);
+  --health-h:clamp(30px,8.6dvh,42px);
+  --map:calc(var(--power-size) + var(--health-h) + 4px);
+  --pad: clamp(44px,min(13dvh,7.35vw),62px);
+  --gap: clamp(5px,min(1.8dvh,1vw),11px);
+  --step: calc(var(--pad) + var(--gap));
+  --top-step: 49px;
+  --hud-start:calc(var(--l) + var(--map) + var(--powers-w) + 11px);
+  --hud-end:calc(var(--r) + 4 * var(--top-step));
+  --glass: rgba(23,22,19,.76);
+  --read: clamp(11px,calc(12px * var(--hud-scale)),16px);
+  -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; overscroll-behavior:none;
+}
+/* Fullscreen removes one button. Gear below it still needs 154px plus a gutter. */
+body.touch.mobile-full {--hud-end:calc(var(--r) + max(158px,3 * var(--top-step)))}
+.touch :is(#game,#ui,#touch,#rotate) { height:100dvh }
+.touch #game { touch-action:none }
+.touch #ui > .screen { zoom:var(--tz,1) }
+.touch .screen { overflow-y:auto; overscroll-behavior:contain }
+.touch :is(.overlay,.panel,.mtile,.mbtn,.card,.btn,.ghost) { backdrop-filter:none }
+.touch :is(#clickhint,#killfeed,#compass,#slots,#squad,#focus,#radio) { display:none!important }
+.touch #hud #minimap { left:var(--l); top:var(--t); width:var(--map); height:var(--map); border-radius:9px; border:1px solid #ffeac482 }
+.touch #vitals, .touch #weapon {
+  top:var(--t); bottom:auto; border-radius:8px; padding:5px 8px; background:var(--glass);
+  min-width:0; font-size:var(--read); border:1px solid #ffefc829;
+}
+.touch #vitals {
+  left:calc(var(--l) + var(--map) + 5px); width:var(--powers-w); height:var(--health-h);
+  display:grid;grid-template-columns:auto 1fr;grid-template-rows:5px 3px;align-content:center;align-items:center;gap:4px 8px;
+}
+.touch #vitals .row {grid-row:span 2}
+.touch #vitals .row span:not(.hpn), .touch #medline, .touch #weapon .fm { display:none }
+.touch #vitals .hpn { font-size:1.4em }
+.touch #vitals .hpn::before { content:'✚'; color:var(--squad); margin-right:5px; font-size:.75em }
+.touch #vitals.low .hpn::before, .touch #vitals.bleeding .hpn::before { color:var(--enemy) }
+.touch #vitals .bar { margin:0; height:100%;border-radius:3px;overflow:hidden }
+.touch #weapon { right:var(--r); top:calc(var(--t) + 47px); padding-right:44px; text-align:left; max-width:154px; min-height:48px }
+.touch #weapon .ammo { font-size:1.55em }
+.touch #weapon .ammo small { font-size:.68em }
+.touch #weapon .nm { margin-top:1px; overflow-wrap:anywhere; white-space:normal; font-size:10px; line-height:1.1; letter-spacing:.02em }
+.touch .hud-top { top:var(--t); gap:2px; font-size:var(--read); pointer-events:none }
+.touch .tick-row { gap:7px; border-radius:8px; background:var(--glass); padding:4px 8px }
+.touch .tick { font-size:1.18em }
+.touch .tick .bar { display:none }
+.touch .objs { gap:3px }
+.touch .obj { font-size:.92em; width:clamp(15px,2.6vw,23px); height:clamp(16px,2.6vw,23px); border-width:1px }
+.touch #timer { font-size:11px; padding:1px 7px; border-radius:4px }
+.touch #modeLine { top:calc(100% + 3px)!important; font-size:10px!important; width:42vw; white-space:normal!important; line-height:1.2!important; letter-spacing:.04em!important }
+.touch #capture { top:calc(var(--t) + 52px); font-size:11px; letter-spacing:.08em; width:32vw }
+.touch #hud:has(#capture:not(.hidden)) #modeLine { display:none }
+.touch #prompt { top:31%; bottom:auto; width:max-content; max-width:40vw; font-size:var(--read); line-height:1.25; letter-spacing:.02em; padding:4px 7px; text-align:center; white-space:normal; border-radius:6px }
+.touch #prompt .pb { height:2px; margin-top:1px }
+.touch #vehHud { bottom:var(--b); padding:4px 8px; width:34vw; min-width:0; font-size:11px }
+.touch #vehHud .vi { font-size:10px; letter-spacing:0 }
+.touch #vehHud .vn { letter-spacing:.06em }
+.touch #vehHud .bar { height:3px; margin:3px 0 }
+.touch #vehHud .vi { line-height:1.28 }
+.touch #hud:has(#vehHud:not(.hidden)) #prompt { display:none }
+.touch .mk.o .b { width:18px; height:18px; font-size:11px; border-width:1px }
+.touch .mk.o { width:28px; margin-top:5px; opacity:.8 }
+.touch .mk.o .d { font-size:10px; margin-top:4px }
+.touch .mk.s { font-size:10px }
+.touch .mk.fx { font-size:10px; letter-spacing:.02em }
+.touch #toast { top:20%; max-width:46vw; white-space:normal }
+.touch #toast b { font-size:18px; letter-spacing:.08em }
+.touch #hud #note { top:22%; text-align:center; max-width:38vw; white-space:normal;font-size:11px;padding:4px 7px;letter-spacing:.035em }
+.touch #score { top:35%; left:65%; transform:none;font-size:11px;align-items:flex-start }
+.touch #hint { top:calc(var(--t) + var(--map) + 5px); bottom:auto; width:33vw; padding:5px 9px; font-size:11px; line-height:1.25 }
+.touch #hint b { font-size:10px; margin:0 }
+.touch #captions { bottom:auto;top:18%;max-width:36vw;gap:2px }
+.touch #captions div { font-size:11px;padding:2px 6px }
+.touch:has(#captions:not(:empty),#hud.messages) #hint {visibility:hidden}
+.touch #train { left:var(--l); top:calc(var(--map) + 15px); right:auto; max-width:30vw; font-size:12px; padding:5px }
+.touch #buildMenu { top:50%; right:var(--r); transform:translateY(-50%); width:min(42vw,310px); padding:6px; font-size:11px; z-index:3 }
+.touch #buildMenu [data-k] { pointer-events:auto; min-height:min(10dvh,40px) }
+.touch #buildMenu .camp-item { padding:3px; font-size:11px; grid-template-columns:auto 1fr }
+.touch #buildMenu :is(p,footer,.camp-stock,.camp-unload,section) { margin-top:4px; padding-top:3px; font-size:11px }
+.touch #buildMenu header { font-size:15px }
+.touch #buildMenu .camp-stock b { font-size:13px }
+.touch #buildMenu.placing { top:calc(var(--t) + 46px); transform:none; width:min(33vw,245px) }
+.touch #buildMenu.placing :is(section,.camp-unload) { display:none }
+.touch #hud:has(#buildMenu:not(.hidden)) #prompt { top:30%;bottom:auto; font-size:12px; max-width:36vw }
+.touch #hud:has(#buildMenu:not(.hidden)) #note { top:calc(var(--map) + 14px); left:var(--l); bottom:auto; transform:none; max-width:27vw; font-size:10px; padding:4px }
+.touch #hud:has(#buildMenu:not(.hidden)) #toast { top:16%; left:36%; max-width:38vw }
+.touch #hud:has(#buildMenu:not(.hidden)) #toast b { font-size:12px }
+.touch #hud:has(#buildMenu:not(.hidden):not(.placing)) #prompt { display:none }
+#touch.building.m-foot :is(.t-aim,.t-fire,.t-reload) { background:#232b25ec; border-color:#ffda9e; color:#ffda9e }
+#touch.building.m-foot :is(.t-dodge,.t-jump,.t-nade,.t-swap,.t-orders,.t-crouch,.t-prone,.t-lean-left,.t-lean-right),
+#touch.building.m-foot:not(.placing) :is(.t-fire,.t-reload), #touch.building.m-foot.camp-plan .t-reload { display:none }
+#touch.building.m-foot:not(.placing) .t-aim { bottom:var(--b); right:auto; left:calc(var(--l) + 3 * var(--stick-r)); border-radius:8px; height:38px; width:90px }
+@media (max-height:410px), (max-width:725px) {
+  .touch #buildMenu:not(.placing) { top:51%; right:var(--r); width:42vw }
+  .touch #buildMenu:not(.placing) :is(header,footer) { display:none }
+  .touch #buildMenu:not(.placing) section { gap:3px }
+  .touch #hud:has(#buildMenu:not(.hidden):not(.placing)) .hud-top { left:43% }
+  #touch.building.m-foot:not(.placing) :is(.t-view,.t-morebtn,.t-full) { display:none }
+  #touch.building.m-foot:not(.placing) .t-pause { left:calc(var(--l) + var(--map) + clamp(68px,11vw,108px) + 10px); right:auto }
+  #touch.building.m-foot:not(.placing) .t-aim { width:min(12vw,90px) }
+  .touch #buildMenu .camp-item { padding:2px 4px; min-height:9dvh; column-gap:4px }
+  .touch #buildMenu.placing { font-size:10px; top:calc(var(--t) + 44px) }
+  .touch #buildMenu.placing :is(.camp-task,footer) { display:none }
+}
+.touch #fps { top:calc(var(--map) + 26px); left:var(--l) }
+
+/* Main pad. The centre stays free for looking around. */
+#touch { position:fixed; inset:0; z-index:30; display:none; pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none }
+#touch.show { display:block }
+#touch.m-map { pointer-events:none }
+.t-btn {
+  position:absolute; display:none; width:var(--pad); height:var(--pad); border-radius:50%; border:1px solid #fff1c882;
+  flex-direction:column; align-items:center; justify-content:center; gap:1px; pointer-events:auto; text-align:center;
+  color:#fff6d8; background:rgba(26,24,21,.53); text-shadow:0 1px 2px #211604;
+  font:700 clamp(9px,2.6dvh,11px)/1.08 var(--font); letter-spacing:.025em;
+}
+.t-btn svg { width:45%; height:45%; pointer-events:none }
+.t-btn span { pointer-events:none }
+#touch:is(.m-foot,.m-air,.m-vehicle,.m-downed) :is(.t-pause,.t-morebtn,.t-map,.t-full,.t-jump),
+#touch:is(.m-foot,.m-air,.m-vehicle) :is(.t-fire,.t-crouch),
+#touch.m-foot :is(.t-aim,.t-orders,.t-reload,.t-swap,.t-nade,.t-dodge,.t-view),
+#touch.show-prone .t-prone, #touch.show-lean :is(.t-lean-left,.t-lean-right),
+#touch:is(.m-air,.m-vehicle) .t-use, #touch.m-air .t-down, #touch.m-map .t-closemap { display:flex }
+.t-btn:is(.top,.t-view) { top:var(--t); border-radius:10px; width:44px; height:42px; background:var(--glass); border-color:#fff1c840 }
+.t-btn.top span, .mobile-full #touch .t-full, .mobile-full .mobile-expand { display:none!important }
+.t-pause { right:var(--r) }
+.t-morebtn { right:calc(var(--r) + var(--top-step)) }
+.t-full, .mobile-full .t-view { right:calc(var(--r) + 2*var(--top-step)) }
+.t-view { right:calc(var(--r) + 3*var(--top-step)); font-size:10px }
+.t-btn.t-closemap { right:var(--r); width:94px }
+.t-btn.t-map { left:var(--l); background:transparent; width:var(--map); height:var(--map); justify-content:flex-end; border:0; padding-bottom:2px; font-size:10px; text-shadow:0 1px 2px black,0 0 4px black }
+.t-btn.t-swap { right:var(--r); top:calc(var(--t) + 48px); background:transparent; border:0; width:44px; height:48px; font-size:9px }
+.t-btn.t-swap svg { width:17px; height:17px }
+.t-btn.big, #touch.m-downed .t-jump {
+  right:var(--r); bottom:var(--b); width:calc(var(--pad)*1.55); height:calc(var(--pad)*1.55);
+  color:#fff1d4; background:rgba(150,53,25,.7); border:2px solid #ffc77c; font-size:12px;
+}
+#touch {
+  --aim-r:calc(var(--r) + 1.78 * var(--pad) + var(--gap));
+  --stance-r:calc(var(--aim-r) + 1.18 * var(--pad) + var(--gap));
+  --utility-l:min(calc(var(--l) + 3.25*var(--stick-r)),calc(32vw - var(--pad)));
+  --stick-x:min(calc(var(--l) + 1.75*var(--stick-r)),calc(var(--utility-l) - max(var(--stick-r),var(--pad) + .5*var(--gap)) - var(--gap)));
+  --stick-y:calc(var(--b) + 1.55*var(--stick-r));
+  --lean-b:calc(var(--stick-y) + var(--stick-r) + var(--gap));
+}
+/* Make space for the context row under the map on short landscape screens. */
+@media (max-height:340px) {
+  #touch {--stick-y:calc(var(--b) + 1.1*var(--stick-r))}
+}
+.t-aim, .t-down {bottom:var(--b);right:var(--aim-r)}
+.t-crouch {bottom:var(--b);right:var(--stance-r)}
+.t-jump {bottom:calc(var(--b) + 1.92 * var(--pad) + var(--gap));right:calc(var(--r) + .25 * var(--pad))}
+.t-dodge {bottom:calc(var(--b) + 2 * var(--step) + .18 * var(--pad));right:calc(var(--aim-r) + .09 * var(--pad))}
+.t-reload {bottom:calc(var(--b) + var(--step));right:var(--stance-r)}
+.t-prone {bottom:calc(var(--b) + 2 * var(--step));right:var(--stance-r)}
+#touch.m-foot :is(.t-crouch,.t-prone)[aria-pressed=true]:not(.on) { border-color:var(--amber); color:var(--amber); background:var(--glass) }
+#touch.m-foot:has(.t-prone[aria-pressed=true]) .t-dodge { display:none }
+/* Lean with the left thumb while the right thumb drags Fire. */
+.t-lean-left, .t-lean-right { bottom:var(--lean-b);border-radius:30% }
+.t-lean-left {left:calc(var(--stick-x) - var(--pad) - .5*var(--gap))}
+.t-lean-right {left:calc(var(--stick-x) + .5*var(--gap))}
+#touch.braced :is(.t-lean-left,.t-lean-right).on { outline:2px solid var(--amber); outline-offset:2px }
+.t-orders, .t-nade {bottom:var(--b);left:var(--utility-l);border-radius:28%}
+.t-nade {bottom:calc(var(--b) + var(--step))}
+.t-btn.on, #touch .t-btn.on { background:rgba(255,193,85,.88); border-color:#ffde93; color:#281609; text-shadow:none }
+.t-stick { position:absolute; width:calc(2*var(--stick-r)); aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; border:1.5px solid #fff3ce94; background:#19181444; pointer-events:none; display:grid; place-items:center }
+.t-stick:not(.on) {left:var(--stick-x)!important;top:calc(100% - var(--stick-y))!important;opacity:.72}
+#touch:not(.m-foot):not(.m-vehicle):not(.m-air) .t-stick { display:none }
+.t-stick i { width:45%; aspect-ratio:1; border-radius:50%; background:#fff4d898; border:1px solid #fff2d5aa }
+.t-stick.on i { background:#ffcc77cc }
+.t-stick:not(.on) i { transform:none!important }
+.t-stick::before {content:'';position:absolute;top:8%;width:10%;aspect-ratio:1;transform:rotate(-45deg);border:solid #fff4d8;border-width:2px 2px 0 0}
+.t-more {position:absolute;display:none;background:#191815fa;border-radius:12px;z-index:2}
+.t-more.show { display:grid }
+.t-more .t-btn,.t-ctx .ctx { position:static; display:flex; width:auto; height:clamp(38px,12dvh,54px); border-radius:7px; padding:0 4px; font-size:11px; border-color:#ffebba45; background:#fff2d210 }
+.t-ctx { position:absolute; left:50%; bottom:var(--b); transform:translateX(-50%); display:flex; gap:6px; pointer-events:none }
+.t-ctx .ctx { min-width:62px; padding:0 10px; height:42px; color:var(--amber); background:#241c10db; border-color:var(--amber) }
+#touch:has(.t-more.show) > .t-btn:not(.top), #touch:has(.t-more.show) .t-ctx { visibility:hidden }
+#touch .t-m-auto[hidden] {display:none}
+#touch .t-m-auto[aria-pressed=true]:not(.on) {color:#bbf5cd;border-color:#8bc9a9}
+/* On foot, leave the open space between thumbs for looking around. The
+   touch starts on the pad but the player can keep dragging beyond it. */
+#touch:not(.building) .t-fire {
+  bottom:calc(var(--b) + .22 * var(--pad));right:calc(var(--r) + .08 * var(--pad));
+  width:calc(1.7 * var(--pad));height:calc(1.7 * var(--pad));gap:3px;
+  background:linear-gradient(145deg,#c14d26da,#631e13cb);border-color:#ffcf87;
+  box-shadow:inset 0 0 0 4px #30161160,0 2px 7px #080c15a6;
+}
+#touch:not(.building) .t-fire.on {background:#ffbd58;color:#36170d}
+#touch.m-foot:not(.building) .t-aim {
+  right:var(--aim-r);width:calc(1.18 * var(--pad));height:calc(1.18 * var(--pad));
+  border:2px solid #ffe4aa;color:#ffedc2;
+}
+#touch.m-foot .t-aim[aria-pressed=true]:not(.on),#touch.m-foot .t-zoom:not(.on) {
+  color:#ffda85;background:linear-gradient(#483826e6,#1b1513e6);border-color:#ffd47d;
+}
+/* Leave a clear landing spot directly above Aim. Zoom can appear and
+   disappear without displacing any of the surrounding buttons. */
+#touch.m-foot.can-zoom .t-zoom {
+  display:flex;right:var(--aim-r);bottom:calc(var(--b) + var(--step) + .18 * var(--pad));
+  width:calc(1.18 * var(--pad));border-radius:28%;border-width:1.5px;font-size:clamp(11px,2.9dvh,14px)
+}
+#touch.m-foot .t-zoom svg {height:40%}
+.t-crouch,.t-prone,.t-reload,.t-seat {border-radius:28%}
+#touch.building .t-reload {right:var(--aim-r)}
+/* Separate dismount from the firing hand and keep the primary action fixed
+   across seats. The air controls use the same vertical pair as Aim/Zoom. */
+.t-use {left:var(--l);bottom:var(--lean-b);width:calc(1.35 * var(--pad));border-radius:12px}
+.t-seat {bottom:var(--b);right:var(--aim-r);width:calc(1.18 * var(--pad))}
+#touch.m-air .t-seat {right:var(--stance-r);bottom:calc(var(--b) + var(--step))}
+#touch.m-air .t-jump {right:var(--aim-r);bottom:calc(var(--b) + var(--step))}
+#touch:is(.m-vehicle,.m-air) .t-crouch {font-size:clamp(9px,2.5dvh,11px)}
+#touch.m-foot .t-ctx {
+  left:var(--l);bottom:var(--lean-b);
+  transform:none;max-width:calc(33vw - var(--l));flex-wrap:wrap;gap:3px;
+}
+#touch.m-foot.show-lean .t-ctx {bottom:calc(var(--lean-b) + var(--step))}
+#touch.m-foot .t-ctx .ctx {flex:1;min-width:46px;max-width:88px;height:44px;padding:0 4px;font-size:10px;line-height:1.2}
+#touch.m-foot:not(.building) > .t-btn:not(.on,.top,.t-view,.t-swap,.big,.t-aim,.t-zoom,[aria-pressed=true]) {
+  background:linear-gradient(#18212c88,#090e19ad);border-color:#f6e3c183;box-shadow:0 1px 4px #0003;
+}
+/* Keep the peripheral view and leave a small clear gap around the aiming point. */
+.touch #scope:not(.fieldGlass) {
+  --lens:45dvh;
+  background:radial-gradient(circle,transparent 31dvh,#0c17242b 44dvh,#080e19bb 45dvh,
+    #ffc7709e calc(45dvh + 1px),#080e19be calc(45dvh + 2px),#060911e3 75dvh);
+}
+.touch #scope:not(.fieldGlass) i {
+  background:#0b1018e8;box-shadow:0 0 2px #fffc;
+  mask-image:linear-gradient(var(--axis),#000 0 calc(50% - 6px),transparent calc(50% - 6px) calc(50% + 6px),#000 calc(50% + 6px));
+}
+.touch #scope i.h {--axis:90deg;left:calc(50% - var(--lens));right:calc(50% - var(--lens))}
+.touch #scope i.v {--axis:0deg;top:calc(50% - var(--lens));bottom:calc(50% - var(--lens))}
+.touch #scope:not(.fieldGlass)::after {
+  content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;
+  background:#ffb43f;width:3px;height:3px;box-shadow:0 0 0 1px #18120f,0 0 3px #fff7c6;
+}
+.touch #scope span:not(:empty) {
+  left:50%;top:auto;bottom:12%;transform:translateX(-50%);background:#0c111bcb;
+  color:#ffe4a7;text-shadow:none;padding:3px 7px;border-radius:5px;font-size:11px;
+}
+.touch #hud:has(#scope:not(.hidden)) :is(#vitals,#weapon,#minimap) {z-index:1}
+.touch:has(#scope:not(.hidden)) :is(#hint,#markers .mk.o,.hud-top) {visibility:hidden}
+.touch #hud:has(#scope:not(.hidden)) :is(#prompt,#integrity) {
+  top:var(--t);left:var(--hud-start);right:var(--hud-end);margin-inline:auto;
+  min-width:0;max-width:min(36vw,calc(100vw - var(--hud-start) - var(--hud-end)));transform:none;font-size:11px;
+}
+.touch #hud:has(#scope:not(.hidden)) #integrity {width:max-content}
+.touch #hud:has(#scope:not(.hidden)):has(#prompt:not(.hidden)) #integrity {display:none}
+.touch #hud:has(#scope:not(.hidden)) #note {
+  top:calc(var(--t) + var(--map) + 6px);left:var(--l);transform:none;
+  max-width:26vw;text-align:left;padding:5px 7px;letter-spacing:.02em;
+}
+#rotate button { display:block; margin:22px auto 0 }
+#rotate:not(.can-browse) .rotate-camp { display:none }
+#rotate button.rotate-camp { margin-top:12px; background:var(--royal-tile); border:1px solid var(--royal-rule); color:var(--royal-text) }
+
+/* Menus and deployment keep full-size controls while the lists scroll independently. */
+.touch #ui > :is(#menu,#deploy,#pause) { zoom:1; padding:var(--t) var(--r) var(--b) var(--l) }
+.touch #menu { background:linear-gradient(90deg,#0f0e0bf5,#1d1913a0 70%,#1d191355) }
+.touch .menu-col { width:min(92vw,890px); max-width:none; height:auto; margin:auto; padding:6px 0; position:relative; gap:10px }
+.touch .menu-col nav { margin:0; padding:0; width:100%; gap:6px; overflow:visible; flex:none }
+.touch .logo { gap:10px; margin:0 }
+.touch .logo .emblem { width:42px; height:42px }
+.touch .logo h1 { font-size:29px; letter-spacing:.11em }
+.touch .logo p { font-size:9px; letter-spacing:.36em; margin:3px 0 0 }
+.touch .mobile-expand { display:block; position:absolute; right:0; top:6px; height:42px; border-radius:7px; font-size:12px }
+.touch .mgrid { grid-template-columns:repeat(4,1fr); gap:5px }
+.touch .mtile { align-items:center; gap:7px; min-height:44px; padding:7px; border-radius:6px; background:#191711ca }
+.touch .mtile b { font-size:clamp(11px,1.6vw,14px); letter-spacing:.03em }
+.touch .mtile i, .touch .menu-foot { display:none }
+.touch .mbtn.primary { min-height:52px; padding:7px 12px; margin:0; border-radius:6px }
+.touch .mbtn.primary b { font-size:17px }
+.touch .mbtn.primary i { font-size:11px }
+.touch .menu-notes { padding:5px 8px; margin:0; max-width:100%; font-size:11px; line-height:1.2 }
+.touch #deploy { gap:6px }
+.touch #deploy .dep-head { gap:8px; min-height:38px }
+.touch #deploy h2 { font-size:17px; letter-spacing:.12em }
+.touch #depMode { font-size:10px; letter-spacing:.06em }
+.touch #deploy .dep-score { gap:7px; font-size:10px }
+.touch #deploy .dep-score :is(b,.t) { font-size:16px }
+.touch #deploy .dep-body { gap:7px }
+.touch #deploy :is(.dep-left,.dep-right) { width:27%; padding:7px; gap:5px; scrollbar-width:thin }
+.touch #deploy aside > * { flex-shrink:0 }
+.touch #deploy .classgrid { grid-template-columns:1fr }
+.touch #deploy .card { padding:5px; gap:5px; min-height:43px }
+.touch #deploy .card i, .touch #deploy .map-hint { display:none }
+.touch #deploy .card b { font-size:11px; letter-spacing:.03em }
+.touch #deploy .card .tag { font-size:9px; letter-spacing:0 }
+.touch #deploy .ghost { padding:6px 10px; min-height:38px; font-size:11px }
+.touch #deployBtn { flex:none; margin:0; min-height:44px; padding:7px 2px; font-size:14px; letter-spacing:.07em; box-shadow:0 6px 0 #1c1914 }
+.touch #deployBtn:disabled { background:#433a2f }
+.touch #pause .box { display:grid; grid-template-columns:1fr 1fr; width:min(84vw,500px); padding:14px; margin:auto }
+.touch #pause :is(h2,p,.primary) { grid-column:1/-1; margin:0 }
+.touch #pause .btn { min-height:43px; font-size:12px; padding:7px 11px }
+.touch #pause h2 { font-size:20px }
+@media(max-width:740px) {
+  body.touch {--powers-w:calc(3 * var(--power-size) + 4px)}
+  .touch #vitals {padding:3px 42px 3px 5px;gap:3px 5px}
+  .touch #vitals .hpn {font-size:16px}
+}
+/* Allow the score strip to move between the two occupied corners. */
+@media(max-width:800px) {
+  .touch .hud-top {
+    left:var(--hud-start);right:var(--hud-end);transform:none;
+  }
+  .touch #hud .tick-row {padding:4px 5px;gap:4px;max-width:100%}
+  .touch #hud .tick {font-size:12px}
+  .touch #hud .objs {min-width:0;gap:2px}
+  .touch #hud .obj {min-width:0;font-size:10px}
+  .touch #hud #modeLine {width:100%}
+}
+@media(max-width:660px) {
+  .touch .mgrid { grid-template-columns:repeat(3,1fr) }
+  .touch #deploy :is(.dep-left,.dep-right) { width:30% }
+  .touch #depMode, .touch #deploy .dep-score .t { display:none }
+  .touch #modeLine { width:38vw }
+  body.touch { --top-step:44px }
+  .touch .t-btn:is(.top,.t-view):not(.t-map,.t-closemap) { width:40px }
+  .touch #prompt { max-width:32vw }
+}
+@media(max-height:340px) {
+  .touch .menu-col { gap:5px; padding-top:0 }
+  .touch .mtile { padding:5px; min-height:40px }
+  .touch #deploy .dep-head { min-height:32px }
+  .touch #deploy .dep-head .ghost { min-height:32px }
+  .touch #hint { font-size:10px; padding:3px 6px }
+  .touch #hud .mk.o .d { display:none }
+}
+
+.touch #deploy .dep-right { overflow:hidden }
+.touch #deploy .dep-scroll { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:6px }
+.touch .dep-scroll > * { flex:none }
+.touch #deploy h3 { margin:3px 0; font-size:11px }
+.touch #deploy .spec-btn { width:100%; margin:0 }
+.touch #deploy #classes .card.sel i { display:block; font-size:10px }
+.touch:has(.t-ctx:not(:empty)) #hint { display:none }
+.touch #ui > :is(#modal,#results,#mapOverlay,#command), .touch #scoreboard {
+  zoom:1; padding:var(--t) var(--r) var(--b) var(--l); gap:6px;
+}
+.touch #ui #modalBox {
+  display:block; width:min(100%,940px); max-height:100%; height:100%; padding:0 12px 12px;
+  border-radius:10px; scrollbar-width:thin; scroll-padding-top:50px;
+}
+.touch #modalBox > h2 {
+  position:sticky; top:0; z-index:5; min-height:48px; padding:4px 0; margin:0 0 7px;
+  font-size:16px; letter-spacing:.11em; background:#1c1916; border-bottom:1px solid var(--line);
+}
+.touch #modalBox h3 { margin:12px 0 6px; font-size:11px }
+.touch #modalBox :is(.ghost,.btn,.chip), .touch .acts .btn, .touch #spectate button {
+  min-height:39px; padding:6px 10px; font-size:12px; letter-spacing:.05em;
+}
+.touch #modalBox > h2 button { margin-left:auto; min-width:72px }
+.touch #modalBox :is(.acts,.lbkinds,.lbfilters) { flex-wrap:wrap; gap:4px }
+.touch #modalBox :is(button,select,input) { max-width:100%; min-width:0 }
+.touch #modalBox :is(select,input:not([type=checkbox]),button) { min-height:35px }
+.touch #modalBox .lbgrid { grid-template-columns:repeat(auto-fit,minmax(290px,1fr)) }
+.touch #modalBox .lbfilters select { flex:1; width:20%; font-size:11px }
+.touch #modalBox .lbkinds button { flex:auto; padding:4px; font-size:10px; letter-spacing:.03em }
+.touch #modalBox .srow { padding:4px 0 }
+.touch #modalBox .card { padding:6px; gap:6px }
+.touch #modalBox .card b { font-size:12px; letter-spacing:.03em }
+.touch #modalBox .card i { font-size:11px }
+.touch #modalBox .keys { grid-template-columns:1fr 1fr; gap:6px 14px }
+.touch #modalBox .keys kbd { font:600 12px var(--font); letter-spacing:0 }
+.touch #modalBox .keys > div { flex-wrap:wrap }
+.touch #modalBox .tips { font-size:13px }
+.touch #spectate { zoom:1; bottom:var(--b); padding:8px; width:max-content }
+.touch #spectate small { display:none }
+.touch #results { justify-content:flex-start; background:#141312ee; backdrop-filter:none }
+.touch #results > * { flex:none; max-width:100% }
+.touch #results h1 { font-size:26px; margin:0; letter-spacing:.12em }
+.touch #results .sub { margin:0; font-size:11px; letter-spacing:.1em }
+.touch #results .statgrid.c8 { width:min(100%,920px); grid-template-columns:repeat(8,minmax(0,1fr)); gap:3px }
+.touch .stat { padding:5px }
+.touch .stat b { font-size:17px }
+.touch .stat i { font-size:10px; letter-spacing:0; overflow-wrap:anywhere }
+.touch #results .acts { margin-top:auto; padding:0; background:#161512; width:100%; justify-content:center; flex-wrap:wrap }
+.touch #results .rsb, .touch #scoreboard.show { display:grid; grid-template-columns:1fr 1fr; align-items:start; gap:6px; width:min(100%,920px); margin:auto }
+.touch #scoreboard.show { overflow:auto; background:#141312f5; pointer-events:auto; align-content:start }
+.touch .sb { width:100%; padding:6px }
+.touch .sb h4 { font-size:12px; letter-spacing:.05em }
+.touch .sb table { font-size:11px }
+.touch .sb :is(td,th) { padding:3px; letter-spacing:0 }
+.touch #mapOverlay .map-wrap { height:100%; flex:1; min-width:0; container-type:size; align-items:center; justify-content:center }
+.touch #mapOverlay canvas { width:min(100cqw,100cqh); height:min(100cqw,100cqh) }
+.touch #mapOverlay .map-side { width:38%; max-width:340px; height:100%; padding:0 7px 8px; overflow:auto; position:relative }
+.touch .map-side h3 { font-size:11px; letter-spacing:.04em }
+.touch #mapOverlay #squad { display:block!important; position:static; width:100%; margin-top:6px }
+.touch .maptools { position:static; transform:none; width:100%; max-width:none; flex:none; margin-bottom:8px }
+.touch .maptools .mt-row { display:grid; width:100%; grid-template-columns:1fr 1fr }
+.touch .maptools .chip { min-height:36px; font-size:10px; padding:3px; letter-spacing:0 }
+.touch .mt-ref, .touch .legend p { display:none }
+.touch #command .dep-head { gap:5px; justify-content:space-between }
+.touch #command .dep-head h2 { font-size:12px; letter-spacing:.06em }
+.touch #command .dep-head button { min-height:40px; padding:5px 8px!important; font-size:11px; letter-spacing:.04em }
+.touch #command .dep-score { gap:6px; font-size:10px; margin:0 }
+.touch #command .dep-score :is(b,.t) { font-size:15px }
+.touch #command .dep-body { gap:6px }
+.touch #command .cmd-col { width:28%; padding:6px; display:block }
+.touch #command .cmd-col button { min-height:36px }
+.touch #cmdMode,.touch #cmdHint { display:none }
+@media(max-width:760px) {
+  .touch #command .dep-head > div:first-child { display:none }
+  .touch #command .cmd-col { width:30% }
+  .touch #results .statgrid.c8 { grid-template-columns:repeat(4,1fr) }
+  .touch #modalBox .classgrid { grid-template-columns:repeat(2,1fr) }
+}
+.touch .maptools .mt-row:has([data-cmd=zoom]) { order:-2; grid-template-columns:1fr 1fr 1fr 1.6fr }
+.touch .maptools details { width:100%; pointer-events:auto }
+.touch .maptools summary { padding:9px; cursor:pointer; background:#ffffff0a; color:var(--amber); margin-bottom:3px }
+.touch #modalBox .seg { min-width:0; gap:4px }
+.touch #modalBox .seg button { flex:1 1 auto; min-width:58px; padding-inline:7px; font-size:11px; letter-spacing:.04em; white-space:normal }
+.touch #modalBox .srow:not(.sqm *) { grid-template-columns:min(25vw,165px) minmax(0,1fr) 48px; gap:6px }
+.touch .sqm { gap:8px }
+.touch .sqm-list { width:30% }
+.touch .sqm-main { min-width:0 }
+.touch .sqm .srow { grid-template-columns:62px 1fr; gap:4px }
+.touch #results .recap { flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; gap:7px; overflow:auto }
+.touch #results .recap > * { flex:none; max-width:100% }
+.touch #scoreboard.show { padding-top:calc(var(--t) + 48px); height:100%; width:100% }
+#touch.m-score { pointer-events:none }
+#touch.m-score .t-closescore { display:flex; right:var(--r); width:108px }
+.touch #editor #edCv { touch-action:none }
+.touch #editor :is(#edTop,#edBar,#edTouch) { left:var(--l); right:var(--r); overflow-x:auto; scrollbar-width:thin; white-space:nowrap }
+.touch #editor #edTop { top:var(--t); padding:0 }
+.touch #editor #edTop > * { flex:none }
+.touch #editor #edTop [data-ed=exit], .touch #editor #edBar span:not(:first-child) { display:none }
+.touch #editor #edBar { bottom:calc(var(--b) + 44px) }
+.touch #editor #edTouch { position:absolute; bottom:var(--b); height:44px; display:flex; flex-direction:row; margin:0; gap:4px; align-items:stretch; background:#171611 }
+.touch #editor #edTouch button { flex:auto; min-width:42px }
+.touch #editor :is(button,select,input:not([type=checkbox])) { min-height:36px }
+.touch #editor :is(#edLeft,#edRight) { display:none; top:calc(var(--t) + 45px); bottom:calc(var(--b) + 71px); width:min(300px,50vw) }
+.touch #editor[data-panel=left] #edLeft { display:block; left:var(--l) }
+.touch #editor[data-panel=right] #edRight { display:block; right:var(--r) }
+.touch #editor[data-panel=left] [data-ed=touch-left], .touch #editor[data-panel=right] [data-ed=touch-right],
+.touch #editor[data-camera=pan] [data-ed=touch-pan], .touch #editor[data-camera=orbit] [data-ed=touch-orbit] { background:var(--amber); color:#15110a }
+.touch #editor #edModal { max-height:calc(100dvh - var(--t) - var(--b)); width:min(740px,90vw); padding:9px }
+.touch #editor #edModal textarea { height:32dvh }
+.touch #modalBox .maps { display:flex; overflow-x:auto; padding-bottom:4px; scroll-snap-type:x proximity }
+.touch #modalBox .maps > * { flex:0 0 114px; scroll-snap-align:start }
+.touch #modalBox .maps img { width:100%; height:65px; object-fit:cover }
+.touch #modalBox .bacts { position:sticky; bottom:-12px; background:#191713; padding:6px 0; z-index:2 }
+.touch #modalBox .bacts button { min-height:40px }
+.touch #modalBox .bacts .ghost { font-size:10px }
+.touch #modalBox .layers { grid-template-columns:repeat(auto-fit,minmax(100px,1fr)) }
+.touch #modalBox .sidepick { grid-template-columns:1fr 100px 1fr; gap:6px }
+@media(max-width:740px) {
+  .touch #modalBox .sidepick { grid-template-columns:1fr }
+}
+.touch #editor #edModal h3 { position:sticky; top:-9px; background:#1a1816; z-index:1 }
+.touch #editor #edTop { mask-image:linear-gradient(90deg,#000 96%,transparent) }
+.touch #deploy #factions .card { min-height:38px }
+.touch #deploy #factions .card b { font-size:10px }
+.touch #deploy #depBrief { inset:0; max-height:100%; width:100%; padding:8px }
+.touch #depBrief .x { width:40px; height:40px; top:0; right:0 }
+.touch #modalBox .maps b { font-size:11px; white-space:normal; overflow-wrap:anywhere; letter-spacing:.02em }
+.touch #train { line-height:1.2; max-width:28vw; width:fit-content; font-size:12px; border-radius:6px; background:var(--glass) }
+.touch #train div { color:var(--amber) }
+.touch #train div::before { display:none }
+#touch:not(.training) :is(.t-m-prev,.t-m-next,.t-m-travel,.t-m-inspect,.t-m-look) { display:none }
+.touch #mapOverlay .map-side h3 { position:sticky; top:0; left:0; display:flex; align-items:center; height:46px; background:#1c1916; z-index:1; margin:0 }
+.touch #mapOverlay .maptools { margin:4px 0 }
+.touch:has(#mapOverlay.show) #hud { visibility:hidden }
+.touch #mapOverlay #squad { visibility:visible }
+@media(max-width:660px) {
+  .touch #train { left:var(--l); top:calc(var(--map) + var(--t) + 5px) }
+  .touch .t-ctx .ctx { padding:0 5px; min-width:48px; max-width:79px; font-size:10px }
+}
+.touch #downed { background:radial-gradient(ellipse at center,#1c0909d9,#34050588); gap:5px }
+.touch #downed h2 { font-size:clamp(17px,6dvh,28px); letter-spacing:.2em }
+.touch #downed p, .touch #downed small { font-size:12px; letter-spacing:.06em }
+.touch #downed .bar { width:min(42vw,300px) }
+.touch #radial { zoom:var(--wheel-scale) }
+.touch #radial .it { color:#fff5dd; font-size:14px; letter-spacing:.02em }
+.touch #radial .it.on { color:var(--amber) }
+.touch #radial .ring { background:#181714ed }
+.touch:has(#radial.show) #touch .t-btn:not(.t-orders), .touch:has(#radial.show) #hud { visibility:hidden }
+.touch .mobile-expand { background:#171512bc }
+.touch #hint, .touch #train { max-height:28dvh; text-shadow:0 1px 2px black }
+/* Keep the action drawer at the edge in every mode, including vehicles. */
+#touch .t-more {
+  right:var(--r);top:calc(var(--t) + 47px);
+  width:min(calc(36vw - var(--r)),340px);height:min(325px,calc(100dvh - var(--t) - var(--b) - 47px));
+  padding:5px;gap:3px;grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-auto-rows:minmax(0,1fr);box-shadow:0 4px 12px #0006;
+}
+#touch .t-more .t-btn {
+  height:auto;min-height:0;padding:4px 2px;min-width:0;overflow-wrap:anywhere;
+  font-size:clamp(9px,1.35vw,11px);line-height:1.15;
+}
+#touch:not(.m-foot) .t-more {height:min(240px,calc(100dvh - var(--t) - var(--b) - 47px))}
+#touch.m-downed .t-more {height:68px}
+#touch:not(.m-foot) .t-more .t-m-emotes {display:none}
+#touch:not(.m-foot) .t-m-holster, #touch.building .t-m-holster {display:none}
+#touch.m-downed .t-more .t-btn:not(.t-m-score,.t-m-pack,.t-m-shop) {display:none}
+.touch #train div { padding:0 }
+.touch #mapOverlay .map-side h3 { padding-right:92px }
+#touch:is(.m-air,.m-vehicle) .t-seat { display:flex; border-color:var(--amber); background:var(--glass); color:var(--amber) }
+#touch:is(.m-air,.m-vehicle).passenger :is(.t-jump,.t-stick,.t-m-out),
+#touch.transport .t-fire,
+#touch.m-foot :is(.t-m-seat,.t-m-out),
+#touch:not(.m-vehicle,.m-air) .t-m-horn,
+#touch:not(.m-vehicle) .t-m-light {display:none!important}
+.touch:has(#vehHud:not(.hidden)) #hint {
+  top:calc(var(--t) + 54px); bottom:auto; width:min(43vw,390px);
+}
+#touch:is(.m-air,.m-vehicle):not(.delivery) .t-m-build,
+#touch:not(.recovery) .t-m-tow,
+#touch:is(.m-air,.m-vehicle) .t-more :is(.t-m-bandage,.t-m-act,.t-m-use,.t-m-drag,.t-m-smoke,.t-m-rally,.t-m-mode,.t-m-inspect,.t-m-down) {display:none}
+
+/* Equal rows keep the added game modes and HQ vehicles within short landscape panels. */
+.touch #modalBox[data-page="battle"] .srow:has([data-k="transport"],[data-k="mode"]) {
+  display:block;
+  padding-block:6px;
+}
+.touch #modalBox[data-page="battle"] .srow:has([data-k="transport"],[data-k="mode"]) label {
+  display:block;
+  margin-bottom:5px;
+}
+.touch #modalBox[data-page="battle"] .seg:has([data-k="transport"],[data-k="mode"]) {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+}
+.touch #modalBox[data-page="battle"] .seg button:is([data-k="transport"],[data-k="mode"]) {
+  height:auto;
+  min-height:38px;
+  padding:4px;
+  line-height:1.15;
+}
+@media(max-width:500px) {
+  .touch #modalBox[data-page="battle"] .seg:has([data-k="transport"],[data-k="mode"]) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+
+/* Touch surfaces share a single foreground layer with native dialogs. */
+body.touch:has(:is(#modal,#loading,#pause,#deploy,#results).show,dialog:modal) :is(#fa-chat,#camp-calls,#fieldwork,.lc-toggle,#wc-visitors){display:none!important}
+body.touch:has(dialog:modal,#modal.show) #touch{display:none!important}
+body.touch #touch .t-btn:is(.top,.t-view){min-width:44px;min-height:44px}
+body.touch #touch .t-btn:not(.big,.t-map,.on){background-color:#0d1b2bb5;border-color:#dcb47680}
+body.touch #touch .t-btn.big:not(.on){background-color:#672e22b8;border-color:#efc487}
+body.touch #ui :is(#pause .box,#modalBox,#results .panel,#deploy .panel){
+ background-color:#101e2af5;backdrop-filter:none;border-color:#bb915b73;overscroll-behavior:contain;
+}
+body.touch #ui :is(#pause .box,#modalBox,#results) :is(.btn,.seg button,.bacts button,select){min-height:44px}
+body.touch #ui :is(#pause .box,#modalBox,#results,#deploy) h2{font-family:Georgia,serif;letter-spacing:.02em}
+body.touch :is(#locker,#live-party) :is(button,select){min-height:44px}
+body.touch #locker header, body.touch #live-party{background-color:#101e2a;color:#fff1da}
+body.touch #ui #deployBtn{min-height:48px;font:700 17px system-ui;letter-spacing:.04em}
+@media(pointer:coarse){
+ :is(#captain-select,#captain-creator,#cs-delete) :is(button,select,input:not([type=checkbox])){min-height:44px}
+ :is(#captain-select,#captain-creator,#cs-delete) :is(h1,h2){font-family:Georgia,serif;letter-spacing:.02em}
+}

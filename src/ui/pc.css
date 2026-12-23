@@ -1,0 +1,133 @@
+body:not(.touch){
+ --pc-gold:#f3c774;--pc-ink:#101923;--pc-panel:linear-gradient(115deg,#1a2938f5,#0b121ced);--pc-rule:1px solid #dbb57852;
+ & :is(button,input,select,a,[tabindex]):focus-visible{outline:2px solid #ffe1a0;outline-offset:-3px}
+ & :is(#pause .box,#modalBox,#results .panel,#pc-hud-editor){background:var(--pc-panel);border:var(--pc-rule);border-top:2px solid var(--pc-gold);box-shadow:0 14px 50px #0007}
+ & #ui #hud{
+  & .tick .bar{width:58px;height:4px}
+  & .hud-top{gap:2px}
+  & .tick-row{gap:6px;padding:3px 9px}
+  & .tick{font-size:18px}
+  & #fieldStatus{gap:4px}
+  & :is(#squad,#vitals){width:198px}
+  & #squad .hd{letter-spacing:.1em}
+  & .sm{row-gap:1px;padding:2px 5px;background:linear-gradient(90deg,#0b1520dd,#0b1520b8)}
+  & .sm .ci.portrait-frame{--face-size:18px}
+  & .sm .routine,& #hpn+span{display:none}
+  & :is(#vitals,#weapon){padding:5px 8px;border:0;background:linear-gradient(110deg,#0a131fd1,#0a111aec);border-bottom:2px solid #dfb46788}
+  & #vitals .hpn{font-size:24px}
+  & #vitals .bar{margin-top:3px}
+  & #weapon{width:275px}
+  & #shopBalance,& #slots [data-k=Quote]:not(.on){display:none}
+  & #wname:not(.draw){position:absolute;opacity:0}
+  & #wname:not(.draw){bottom:auto;top:6px;left:6px;right:auto;max-width:99px;overflow-wrap:anywhere;background:transparent;padding:0}
+  & #weapon .nm{letter-spacing:.1em}
+  & #weapon .fm{display:inline;margin-left:6px}
+  & #slots{gap:2px;flex-wrap:wrap;margin-top:4px}
+  & .slot{display:flex;align-items:center;padding:1px 3px;letter-spacing:0}
+  & .slot b{margin-right:2px}
+  & .slot .arsenal-art{width:32px;height:16px;filter:brightness(1.5)}
+  & #abilityBar{left:50%;top:auto;bottom:16px;transform:translateX(-50%);width:198px}
+  & #abilityBar :is(.ability-shield,.crown-stock){top:auto;bottom:calc(100% + 4px)}
+  & #abilityBar.crowned .ability-shield{bottom:calc(100% + 28px)}
+ }
+ & #hint{top:auto;bottom:calc(104px * var(--hud-zoom,1));max-width:min(415px,38vw);padding:7px 12px;font-size:14px}
+ & #hint b{display:inline;margin-right:10px}
+ & #locker .lk-body:is([data-page=inventory],[data-page=stash]) {
+  & .lk-left .lk-scroll:has(.lk-tile){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:5px;align-content:start;grid-auto-rows:max-content}
+  & .lk-tile{margin:0;gap:6px;padding:7px;min-height:max-content}
+  & .lk-tile[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--pc-gold)}
+  & .lk-tile .lk-thumb{width:42px;flex:0 0 42px}
+  & .lk-tile .lk-id{overflow-wrap:anywhere}
+  & .lk-hero::after{content:'Inspecting';position:absolute;top:5px;right:9px;color:var(--pc-gold);font-size:11px;text-transform:uppercase;letter-spacing:.14em}
+  & .lk-hero{position:relative;padding-top:22px}
+ }
+}
+#pc-hud-editor{margin:auto;width:min(900px,94vw);max-height:92vh;overflow:auto;color:#fff4da;padding:24px;font:15px/1.4 var(--font);background-color:#101923;color-scheme:dark;accent-color:#f4c16f}
+#pc-hud-editor::backdrop{background:#030609ba}
+#pc-hud-editor :is(h2,h3){color:#ffd888;margin:0 0 12px}
+#pc-hud-editor :is(button,select){background:#203144;color:inherit;padding:9px 14px;border:var(--pc-rule);cursor:pointer}
+#pc-hud-editor button:hover{border-color:#ffd888}
+#pc-hud-editor :is(nav,footer){display:flex;gap:6px;flex-wrap:wrap}
+#pc-hud-editor nav button{flex:1;width:auto}
+#pc-hud-editor{zoom:var(--monitor-scale,1);max-height:calc(92vh / var(--monitor-scale,1))}
+#pc-hud-editor footer{margin-top:14px;justify-content:end}
+#pc-hud-editor footer button:first-child{margin-right:auto}
+#pc-hud-editor button[data-save]{background:#ffd888;color:#141b25}
+#pc-hud-editor section{display:grid;grid-template-columns:1.2fr .9fr 1fr;gap:24px;padding:20px 0}
+#pc-hud-editor label{display:flex;align-items:center;gap:8px;min-height:28px}
+#pc-hud-editor input[type=range]{margin-left:auto;width:40%}
+#pc-hud-editor output{width:2em}
+#pc-hud-editor select{width:100%;margin-bottom:12px}
+.pc-preview{position:relative;background:#080e17;aspect-ratio:16/9;margin:12px 0;border:var(--pc-rule)}
+.pc-preview span{position:absolute;background:#314455;padding:2px;font-size:10px}
+.pc-preview .active{background:#ffc56a;color:#151b23}
+@media(max-width:800px){#pc-hud-editor section{grid-template-columns:1fr}}
+
+.pc-comparison{display:none}
+body:not(.touch) .pc-comparison{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.pc-comparison div{padding:10px;background:#0a121dcc;border-left:3px solid #a2b6cc}
+.pc-comparison div+div{border-color:var(--pc-gold)}
+.pc-comparison small{display:block;text-transform:uppercase;letter-spacing:.14em;color:#ffdf90;margin-bottom:5px}
+body:not(.touch,.calm) :is(.pc-camp,#pc-hud-editor,#locker) button{transition:background-color .1s,border-color .1s}
+body:not(.touch,.calm) :is(.pc-comparison,.pc-brief){animation:pc-enter .16s ease-out}
+@keyframes pc-enter{from{opacity:.35;transform:translateY(4px)}}
+/* A full screen destination already exposes party, services and tracking. */
+body:not(.touch):has(#captain-creator[open],#cloud-panel[open],#locker[open],#live-party[open]) :is(#fa-chat,#camp-calls,.lc-toggle){visibility:hidden}
+body:not(.touch):has(#fa-letters[open]) :is(#wc-me,#wc-tips){visibility:hidden}
+body:not(.touch):has(#downed.show,#scoreboard.show) #hint{visibility:hidden}
+body:not(.touch):has(#warcamp:not([hidden]) #wc-shade:not([hidden]) .pc-camp) :is(#fieldwork.closed,#fa-chat,#camp-calls,#wc-visitors,.lc-toggle){visibility:hidden}
+body:not(.touch) :is(#captain-select,#cloud-panel,#captain-creator,#live-party,#fa-letters){border:var(--pc-rule);border-top:2px solid var(--pc-gold);box-shadow:0 14px 48px #02080c80}
+body:not(.touch) #pc-hud-editor :is(nav,section){width:auto}
+body:not(.touch) #pc-hud-editor nav{flex-direction:row}
+body:not(.touch) #pc-hud-editor nav button{min-width:115px}
+@media(min-width:1450px) and (min-height:750px){
+ body:not(.touch) #locker:has(.lk-body[data-page=inventory]){width:min(1500px,96vw)}
+ body:not(.touch) #locker .lk-body[data-page=inventory]:not([data-expanded=true]){
+  grid-template-columns:54% minmax(0,1fr);
+  & .lk-left{display:grid;grid-template-columns:minmax(152px,25%) 1fr;grid-template-rows:auto minmax(0,1fr) auto}
+  & .lk-filters{grid-area:1/1/3/2;display:flex;flex-direction:column;overflow-y:auto;padding-right:5px}
+  & .lk-left>.lk-rule{grid-area:1/2}
+  & .lk-left>.lk-scroll{grid-area:2/2}
+  & .lk-bulk{grid-area:3/1/4/3}
+ }
+}
+body:not(.touch):has(#vehHud:not(.hidden)) #hint{left:auto;right:var(--safe,16px);top:15%;bottom:auto;transform:none;max-width:min(285px,26vw)}
+@media(min-width:1050px){
+ body:not(.touch) #live-party:is([open],[data-exiting]):not(.studying):has(.lc-joined:not([hidden]) .lc-directory:not([hidden])){
+  width:min(1040px,91vw);padding:22px 26px;overflow-wrap:anywhere;background:var(--pc-panel);border-radius:8px;
+  & header{position:sticky;top:-22px;background:#172735;z-index:3;padding:10px;border-bottom:var(--pc-rule)}
+  & .lc-joined{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:24px;align-items:start}
+  & .lc-joined>*{grid-column:2;min-width:0}
+  & .lc-directory{grid-column:1;grid-row:1/40;margin-top:0;max-height:65dvh;overflow:auto;scrollbar-width:thin;border-radius:5px}
+  & .lc-private{background:#0c1825;padding:14px;border-top:var(--pc-rule)}
+  & .lc-private h3{margin-top:0}
+ }
+}
+
+/* A peripheral tip may never stretch between two competing HUD anchors. */
+body:not(.touch) #hint{height:fit-content;inset-block-start:auto;bottom:calc(104px * var(--hud-zoom,1));transition:opacity .16s}
+body:not(.touch):has(#radial.show,#hud #prompt:not(.hidden),#photoMode:not([hidden]):not(.hidden)) #hint{visibility:hidden}
+body:not(.touch) #photoMode input[type=range]{height:28px;min-width:96px;cursor:pointer}
+body:not(.touch) #modalBox[data-page=realm] .atlas button{white-space:normal;overflow-wrap:anywhere;line-height:1.12;padding-inline:4px}
+body:not(.touch) #modalBox[data-page=realm] .atlas button small{white-space:normal}
+body:not(.touch) #cloud-panel{width:min(550px,92vw);padding:24px;background:linear-gradient(150deg,#1c3041,#0c1622);border-top:2px solid #d5ae68}
+body:not(.touch) #cloud-panel header{position:sticky;top:-24px;z-index:1;background:#182b3b;padding-block:10px;border-bottom:1px solid #d5ae6844}
+body:not(.touch) #cloud-panel [role=status]:not(:empty){border-left:3px solid #ffc575;padding:8px 12px;background:#101923;color:#ffe4ad}
+body:not(.touch) #cloud-panel :is(input,select,button){min-height:40px}
+body:not(.touch) #live-party :is(.lc-peer,.lc-community) :is(select,input:not([type=checkbox])){max-width:100%;min-height:34px;background:#101c28;color:#f7eddb;border:1px solid #8b794e;padding:4px 8px;color-scheme:dark;border-radius:4px}
+body:not(.touch) #live-party :is(.lc-peer,.lc-community) label{display:block;margin-block:6px}
+body:not(.touch) #live-party :is(.lc-peer,.lc-community) output:not(:empty){display:block;padding:8px;background:#101923;color:#ffdb91}
+body:not(.touch) #modalBox[data-page=realm] .atlas .huntBadge{right:0;top:-16px}
+body:not(.touch):has(#warcamp:not([hidden]) #wc-shade:not([hidden])) :is(.lc-toggle,#fa-chat,#camp-calls){visibility:hidden}
+/* Blackwake mounts the bar beside the field, outside the regular HUD. */
+body:not(.touch) #gull-quay > #abilityBar{left:auto;right:2.4vw;top:calc(3.3vh + 68px);bottom:auto;transform:none}
+body:not(.touch) #gull-quay > #abilityBar .ability-row{background:#101923d9}
+body:not(.touch):has(#modal.show,#pause.show,#results.show,#mapOverlay.show,#locker[open]) :is(.lc-toggle,#fa-chat,#camp-calls){visibility:hidden}
+
+/* Leave the steering wheel and the outer hand at full lock in view. */
+body:not(.touch) #hud #vehHud.driving {
+  left:auto;right:var(--safe,16px);bottom:var(--safe,16px);transform:none;
+  min-width:0;width:min(26vw,320px);padding:7px 10px;text-align:right;
+}
+body:not(.touch) #vehHud.driving .vn {letter-spacing:.09em}
+body:not(.touch) #vehHud.driving #vehAction {white-space:normal;line-height:1.3}

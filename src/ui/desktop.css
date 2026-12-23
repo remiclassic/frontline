@@ -1,0 +1,75 @@
+/* Desktop panels use the same visual scale as the HUD. Never zoom the
+   renderer or its map markers, which work in viewport coordinates. */
+body:not(.touch){
+  --desktop-menu:calc(var(--monitor-scale,1) * var(--menu-fit,1));
+  #ui > .screen:is(#menu,#pause,#deploy,#results,#modal,#command,#mapOverlay){
+    zoom:var(--desktop-menu)
+  }
+  #ui #modal:has(#modalBox[data-page=settings]){
+    zoom:calc(var(--monitor-scale,1) * var(--menu-scale,1))
+  }
+  :is(#hint,#captions,#fieldwork,#photoMode,#world-map .atlas-bar,#world-map #atlas-notes,#world-map .atlas-camera){
+    zoom:var(--monitor-scale,1)
+  }
+  #ui #mapOverlay{
+    padding:calc(3vh / var(--desktop-menu));
+    .map-wrap{flex:0 1 calc(92vh / var(--desktop-menu));height:100%;container-type:size;align-items:center;justify-content:center}
+    canvas{width:min(100cqw,100cqh);height:min(100cqw,100cqh)}
+    .map-side{max-height:100%;overflow:auto;flex:none}
+  }
+  #fieldwork.open{max-height:calc(85dvh / var(--monitor-scale,1))}
+  #locker{
+    zoom:var(--monitor-scale,1);
+    max-height:calc(94dvh / var(--monitor-scale,1));
+    max-width:calc(96vw / var(--monitor-scale,1))
+  }
+  #ui #command :is(.dep-head,.dep-body){
+    width:100%;max-width:calc(194dvh / var(--desktop-menu));margin-inline:auto
+  }
+  @media(min-aspect-ratio:2/1) and (min-width:1200px){
+    #ui #command:not(.observing) .cmd-col {
+      width:25%;min-width:0;
+    }
+  }
+  &:has(#ui .screen.show:not(#menu),#mapOverlay.show,#scoreboard.show,#fieldwork.open,dialog:modal) #hint{
+    visibility:hidden
+  }
+}
+@media(min-width:1100px) and (min-height:620px){
+  body:not(.touch) #warcamp{
+    --camp-size:clamp(14px,1.08vw,calc(16px * var(--monitor-scale,1)));
+    --gap:clamp(16px,2.5vw,calc(30px * var(--monitor-scale,1)));
+    #wc-hud .wc-brand strong{font-size:2em}
+    #wc-hud .wc-brand svg{width:4em}
+    #wc-hud{
+      --dock-size:clamp(13px,min(1.02vw,1.85vh),calc(16px * var(--monitor-scale,1)));
+      --dock-height:calc(4.35 * var(--dock-size));
+    }
+    .wc-foot{
+      font-size:var(--dock-size);
+      bottom:var(--gap);align-items:center;
+      height:var(--dock-height);gap:1em
+    }
+    .wc-bar{gap:.45em}
+    .wc-bar button{padding-inline:.8em;gap:.55em;height:3.55em}
+    .wc-bar button.gold{min-width:8em}
+    .wc-bar button span{gap:.55em}
+    #wc-me{
+      flex:0 1 19em;min-width:12em;max-width:19em;
+      padding:.4em .8em;gap:.7em;height:100%
+    }
+    #wc-me>span:last-child{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:.65em;flex:1}
+    #wc-me .wc-kicker{grid-column:1/-1;letter-spacing:.06em}
+    #wc-me :is(b,.wc-kicker){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #wc-me b{font-size:1.24em}
+    #wc-me small{font-size:0;margin:0}
+    #wc-me small kbd{font-size:calc(.8 * var(--dock-size))}
+    #wc-tips{bottom:calc(var(--gap) + var(--dock-height) + .65em);font-size:.86em}
+    #wc-world{top:calc(var(--gap) + 5.9em)}
+    #wc-mouse{top:calc(var(--gap) + 9.6em)}
+  }
+}
+@media(min-width:1100px) and (max-width:1450px) and (min-height:620px){
+  body:not(.touch) #warcamp #wc-hud .wc-bar button{padding-inline:.62em}
+  body:not(.touch) #warcamp #wc-hud .wc-account{font-size:.94em}
+}

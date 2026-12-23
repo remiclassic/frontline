@@ -1,0 +1,161 @@
+#wc-shade:has(.hp-game) {
+  justify-content:flex-end;
+  background:linear-gradient(90deg,transparent 30%,#120b09a6);
+}
+#warcamp #wc-panel:has(.hp-game) {
+  width:min(35em,52vw,94dvh);
+  padding:0;
+  background:transparent;
+  border:none;
+  box-shadow:0 .8em 2.4em #0b070478;
+  max-height:100%;
+  container-type:inline-size;
+}
+@media (orientation:landscape) {
+  #warcamp #wc-panel .hp-game + .hl-note {
+    position:fixed;
+    bottom:max(5vh,env(safe-area-inset-bottom));
+    left:max(5vw,env(safe-area-inset-left));
+    max-width:min(36vw,24em);
+    box-shadow:0 .4em 1.5em #140d0880;
+  }
+}
+@media (orientation:portrait) {
+  #wc-shade:has(.hp-game) {
+    justify-content:center;
+    align-items:end;
+    background:linear-gradient(0deg,#120b09ab,transparent 70%);
+  }
+  #warcamp #wc-panel:has(.hp-game) { width:min(100%,35em) }
+}
+#warcamp .hp-game {
+  --hp-gap:clamp(6px,2.1cqi,13px);
+  display:grid;
+  gap:var(--hp-gap);
+  padding:3.5cqi;
+  border-radius:.85em;
+  border:1px solid #e4b773;
+  box-shadow:inset 0 0 0 3px #311c10, inset 0 0 0 4px #b67c3f, inset 0 0 2em #100906;
+  background:
+    linear-gradient(95deg,#1b0c0680,transparent 25% 65%,#1b0c06aa),
+    repeating-radial-gradient(ellipse 90% 3.2% at 20% 55%,#1e0c0438 0 3%,transparent 5% 10%,#dc8c3314 13% 17%,transparent 22% 37%),
+    linear-gradient(#61371e,#412115 50%,#2d1812);
+  color:#fff0ca;
+  font-size:clamp(12px,3.3cqi,20px);
+  text-shadow:0 .12em .18em #100804;
+}
+.hp-top,.hp-hint,.hp-pips,.hp-actions { display:flex; align-items:center }
+.hp-top { gap:var(--hp-gap); padding:0 .22em }
+#warcamp .hp-game h2 {
+  margin-right:auto;
+  font:bold 6.75cqi/1.1 var(--royal-heading);
+  color:#ffe1a3;
+}
+.hp-stat {
+  min-width:3.9em;
+  color:#f8cc88;
+  font-size:max(10px,.74em);
+  line-height:1.12;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+}
+.hp-stat + .hp-stat { border-left:1px solid #deab6459; padding-left:var(--hp-gap) }
+.hp-stat b { display:block; font:bold 1.85em/1.04 var(--royal-heading); color:#fff3d5; letter-spacing:0 }
+.hp-board {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:var(--hp-gap);
+  padding:var(--hp-gap);
+  border:1px solid #2f170c;
+  border-radius:.6em;
+  background:linear-gradient(125deg,#130b06c2,#27130ed1);
+  box-shadow:inset 0 .28em .5em #0f0705ce,0 1px #cf924e;
+}
+#warcamp .hp-game button { justify-content:center; touch-action:manipulation; opacity:1 }
+#warcamp button.hp-tile {
+  position:relative;
+  width:100%;
+  aspect-ratio:1;
+  padding:0;
+  border:1px solid #e2bc74;
+  border-radius:.47em;
+  color:#432118;
+  background:radial-gradient(ellipse at 43% 40%,#fff4c4,#f8d78c 64%,#d99b4d);
+  box-shadow:0 .16em #885129,0 .25em .3em #060401, inset 0 0 0 .14em #fff3b79c;
+}
+#warcamp button.hp-tile svg { width:93%; height:93%; color:inherit }
+#warcamp button.hp-down {
+  background:radial-gradient(ellipse at 45% 20%,#326c62,#16423e 62%,#0b2728);
+  box-shadow:0 .16em #784923,0 .25em .3em #060401,inset 0 0 0 .14em #122b28,inset 0 0 0 .21em #c6a06a7d;
+}
+#warcamp button.hp-open { outline:2px solid #ffc453; outline-offset:2px }
+#warcamp button.hp-miss { border-color:#ed9469; background:radial-gradient(#ffefcd,#eda270); box-shadow:0 .18em #a44c2c }
+#warcamp button.hp-found {
+  border-color:#ffdb85;
+  box-shadow:inset 0 0 0 .13em #ffefa4,0 .14em #9f682d,0 0 .7em #eeaf4154;
+}
+.hp-found::after {
+  content:'';
+  position:absolute;
+  bottom:3%;
+  right:3%;
+  width:18%;
+  aspect-ratio:1;
+  background:#1a6053;
+  clip-path:polygon(0 46%,15% 31%,40% 56%,85% 10%,100% 25%,40% 87%);
+}
+.hp-hint { justify-content:center; gap:.9em; min-height:1.6em; font-weight:600 }
+.hp-pips { gap:.44em }
+.hp-pips i {
+  height:.6em;
+  width:.6em;
+  transform:rotate(45deg);
+  border:1px solid #ca9252;
+  background:#1e120c;
+}
+.hp-pips .hp-lit { border-color:#fff2a1; background:#ffbf42; box-shadow:0 0 .55em #ffac4099 }
+.hp-actions { gap:var(--hp-gap) }
+#warcamp .hp-actions button {
+  flex:1;
+  min-height:44px;
+  gap:.55em;
+  padding:.72em .25em;
+  border-color:#bb8a54;
+  color:#ffe7b5;
+  background:linear-gradient(#41261b,#24140e);
+}
+#warcamp .hp-actions svg {
+  width:1.32em;
+  height:1.32em;
+  fill:none;
+  color:inherit;
+  stroke:currentColor;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  stroke-width:2;
+}
+#warcamp .hp-win .hp-actions button:first-child {
+  background:linear-gradient(#ffdf8b,#e0a445);
+  color:#361a09;
+  border-color:#ffe69b;
+  text-shadow:none;
+}
+.hp-win .hp-hint { color:#ffdb79 }
+@media (max-height:530px) {
+  #wc-shade:has(.hp-game) { padding:8px max(10px,env(safe-area-inset-right)) 8px 8px }
+  #warcamp .hp-game { padding:3cqi; gap:1.5cqi }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .hp-turn { animation:hp-reveal .27s ease-out }
+  .hp-win .hp-pips { animation:hp-cheer .65s ease-out }
+  .hp-down:hover { transform:translateY(-2px) }
+}
+@keyframes hp-reveal {
+  from { transform:perspective(16em) rotateY(-84deg); filter:brightness(.7) }
+  72% { transform:perspective(16em) rotateY(6deg); filter:brightness(1.2) }
+}
+@keyframes hp-cheer {
+  50% { transform:scale(1.22); filter:brightness(1.45) }
+}
