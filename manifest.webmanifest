@@ -1,11 +1,20 @@
 {
-  "name": "FRONTLINE",
+  "id": "/play.html",
+  "name": "Frontline Ascendant",
   "short_name": "Frontline",
+  "description": "Lead a woodland squad into battle, hunt giant beasts and build your company at Warcamp.",
   "start_url": "./play.html",
   "scope": "./",
   "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
   "background_color": "#0c1012",
   "theme_color": "#0c1012",
-  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "categories": ["games"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
 }

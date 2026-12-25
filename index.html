@@ -6,7 +6,7 @@
     <title>Frontline Ascendant | Woodland Realms · Public Alpha</title>
     <meta
       name="description"
-      content="Lead a woodland squad, storm fortresses and ride the Iron Colossus in Frontline Ascendant, a free browser game. Explore the battlefields and meet your company."
+      content="Lead a woodland squad, storm fortresses, hunt giant beasts and ride the Iron Colossus in Frontline Ascendant. Play free in your browser on PC, phone or tablet, or install it."
     />
     <meta name="theme-color" content="#091519" />
     <link rel="canonical" href="https://frontlineascendant.com/" />
@@ -20,18 +20,20 @@
     />
     <meta property="og:url" content="https://frontlineascendant.com/" />
     <link rel="icon" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link
       rel="preload"
       as="font"
       type="font/woff2"
       crossorigin
       href="./atlas/anton.woff2"
-    />
-    <script type="module" crossorigin src="./assets/index-4ab31a69.js"></script>
+    />
+    <script type="module" crossorigin src="./assets/index-BQVxM4I7.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
     <link rel="modulepreload" crossorigin href="./assets/CreatureMovement-CZX7KxAs.js">
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-DUTjbZNf.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DFgkKJ71.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-C6fGgM04.css">
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -52,6 +54,14 @@
             fill="none"
           />
         </symbol>
+        <symbol id="download-mark" viewBox="0 0 24 24">
+          <path
+            d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+          />
+        </symbol>
         <symbol id="book" viewBox="0 0 24 24">
           <path
             d="M12 6Q7 3 2 4v15q5-1 10 2 5-3 10-2V4q-5-1-10 2v15M5 8l4 1m-4 3 4 1"
@@ -69,7 +79,7 @@
         ><span>Frontline<small>Ascendant</small></span></a
       >
       <nav id="nav" aria-label="Main">
-        <a href="#overview">Overview</a><a href="#world">The World</a
+        <a href="#start">How to Play</a><a href="#world">The World</a
         ><a href="#modes">Game Modes</a><a href="#heroes">Heroes</a
         ><a href="#trailers">Media</a><a href="#news">News</a>
       </nav>
@@ -113,7 +123,14 @@
             <a class="gold" href="./play.html"
               ><svg aria-hidden="true"><use href="#swords" /></svg>Play Now</a
             >
-            <button class="outline" id="watch"><i></i>Watch Trailer</button>
+            <a class="outline" href="#download"
+              ><svg aria-hidden="true"><use href="#download-mark" /></svg
+              >Get the game</a
+            >
+          </div>
+          <div class="quick">
+            <a href="./play.html?account">Create account</a
+            ><button id="watch">Watch trailer</button>
           </div>
           <div class="signed" aria-hidden="true">Marshal Rowan</div>
         </div>
@@ -123,12 +140,79 @@
             ><button aria-label="Next artwork">›</button><b>01</b
             ><progress value="1" max="3" aria-label="Artwork"></progress>03
           </div>
-          <a class="scroll" href="#colossus">Scroll to explore</a>
+          <a class="scroll" href="#start">Scroll to explore</a>
           <button id="journal">
             <img src="./atlas/patch.webp" width="104" height="104" alt="" /><span
               ><small>Public Alpha</small>Field Journal <em>///</em></span
             >
           </button>
+        </div>
+      </section>
+      <section id="start">
+        <div class="label">How to play</div>
+        <h2>From here to the front line.</h2>
+        <ol class="steps">
+          <li>
+            <h3>Press Play Now</h3>
+            <p>
+              The game opens in your browser. It’s free, and there’s nothing to
+              set up.
+            </p>
+          </li>
+          <li>
+            <h3>Create your Captain</h3>
+            <p>
+              Choose a species, a look and a name. You arrive in Warcamp, where
+              Deploy takes you into battle.
+            </p>
+          </li>
+          <li>
+            <h3>Save with an account</h3>
+            <p>
+              Enter your email and type in the code we send. No password. Your
+              Captains then follow you to any device.
+            </p>
+          </li>
+        </ol>
+        <div class="actions">
+          <a class="gold" href="./play.html"
+            ><svg aria-hidden="true"><use href="#swords" /></svg>Play Now</a
+          >
+          <a class="outline" href="./play.html?account"
+            >Create account or log in</a
+          >
+        </div>
+        <p class="note">
+          You can play without an account. Progress then stays in this browser,
+          and clearing your browser data erases it.
+        </p>
+        <div class="ways" id="download">
+          <div>
+            <h3>Play in your browser</h3>
+            <p>
+              On a phone or tablet, your first tap opens the game full screen.
+              Android turns it sideways for you. On iPhone, turn the phone
+              yourself.
+            </p>
+            <p>
+              On a computer, use a current version of Chrome, Edge or Firefox
+              with a keyboard and mouse, or a controller.
+            </p>
+            <a class="gold" href="./play.html">Play Now</a>
+          </div>
+          <div>
+            <h3>Install the game</h3>
+            <p>
+              Put Frontline on your home screen or desktop. It opens in its own
+              window, without browser bars, and updates itself. You need to be
+              online to play.
+            </p>
+            <p>Works on Windows, Mac, Android, iPhone and iPad.</p>
+            <button class="outline" id="install">
+              <svg aria-hidden="true"><use href="#download-mark" /></svg
+              >Install Frontline
+            </button>
+          </div>
         </div>
       </section>
       <section id="colossus" class="split">
@@ -230,14 +314,16 @@
         <p>Gather your squad. Choose your battlefield. Make your mark.</p>
         <div class="actions">
           <a href="./play.html" class="gold">Play Now</a
-          ><a href="./play.html?camp" class="outline">Explore Warcamp</a>
+          ><a href="#download" class="outline">Install the game</a>
         </div>
       </section>
     </main>
     <footer>
       <div>
         <h3>Game</h3>
-        <a href="./play.html">Play / Captain sign-in</a
+        <a href="./play.html">Play</a
+        ><a href="./play.html?account">Create account / log in</a
+        ><a href="#download">Install the game</a
         ><a href="./play.html?story">Campaign</a
         ><a href="./play.html?tour">Playlists & field tour</a
         ><a href="./play.html?aircrew">Aircrew drill</a
@@ -256,13 +342,15 @@
         <details>
           <summary>System requirements & controls</summary>
           Use current Chrome, Edge or Firefox with WebGL 2 or WebGPU. Play with
-          a keyboard and mouse or gamepad. Touch controls are experimental. Turn
-          your device sideways and start with a small battle.
+          a keyboard and mouse, a gamepad or touch controls. Phones and tablets
+          play sideways, and the game sets its own graphics quality for them.
+          Start with a small battle.
         </details>
         <details>
           <summary>Saved games</summary>
-          Keep your browser data to preserve local progress. Use About & Data in
-          the game to export a backup before clearing storage.
+          <a href="./play.html?account">Create a free account</a> to save your
+          Captains online. Without one, progress stays in this browser. Use
+          About & Data in the game to export a backup before clearing storage.
         </details>
         <details>
           <summary>Editors & community hosting</summary>
@@ -294,6 +382,6 @@
       <button aria-label="Close" id="close">×</button>
       <h2 id="title"></h2>
       <div id="content"></div>
-    </dialog>
+    </dialog>
   </body>
 </html>
