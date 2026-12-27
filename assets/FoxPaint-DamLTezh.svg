@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2048" height="2048" viewBox="0 0 2048 2048">
+<title>Ironwild · Fox / pigment and wear</title>
+<defs>
+ <linearGradient id="silk" x2=".2" y2="1">
+  <stop stop-color="#796781"/><stop offset=".12" stop-color="#ae929b"/><stop offset=".36" stop-color="#eed0c8"/><stop offset=".62" stop-color="#dac1bc"/><stop offset=".94" stop-color="#ac8f94"/><stop offset="1" stop-color="#968081"/>
+ </linearGradient>
+ <linearGradient id="hide">
+  <stop stop-color="#8f7674"/><stop offset=".13" stop-color="#c5ada5"/><stop offset=".4" stop-color="#dac4b8"/><stop offset=".63" stop-color="#b89e98"/><stop offset=".85" stop-color="#ddc0aa"/><stop offset="1" stop-color="#8e7875"/>
+ </linearGradient>
+ <linearGradient id="metal" x2=".88" y2=".2">
+  <stop stop-color="#a28877"/><stop offset=".23" stop-color="#c4a787"/><stop offset=".36" stop-color="#f5e3c2"/><stop offset=".46" stop-color="#d7c1a4"/><stop offset=".8" stop-color="#ab8d81"/><stop offset=".93" stop-color="#eddbb8"/><stop offset="1" stop-color="#c0a892"/>
+ </linearGradient>
+ <linearGradient id="fur" x2=".05" y2="1">
+  <stop stop-color="#d9c9b9"/><stop offset=".23" stop-color="#ddc9b9"/><stop offset=".405" stop-color="#d4baab"/><stop offset=".48" stop-color="#e7d3c4"/><stop offset=".64" stop-color="#d4c7bf"/><stop offset=".87" stop-color="#bdb2ae"/><stop offset="1" stop-color="#c9bdb7"/>
+ </linearGradient>
+ <radialGradient id="socket"><stop stop-color="#794748"/><stop offset=".45" stop-color="#925d54"/><stop offset="1" stop-color="#be8d76" stop-opacity="0"/></radialGradient>
+ <radialGradient id="iris"><stop stop-color="#976c55"/><stop offset=".6" stop-color="#e7c796"/><stop offset=".84" stop-color="#f7d397"/><stop offset="1" stop-color="#6d4848"/></radialGradient>
+ <pattern id="stitches" width="12" height="31" patternUnits="userSpaceOnUse">
+  <path d="M5 0l-1 24" stroke="#573e42" stroke-width="7"/><path d="M6 2L5 20" stroke="#ffe1a5" stroke-width="4" stroke-linecap="round"/>
+ </pattern>
+ <g id="welt">
+  <path d="M0 0v512" stroke="#523c42" stroke-width="20" opacity=".6"/>
+  <path d="M-9 0v512" stroke="#f5caaa" stroke-width="5"/>
+  <rect x="-6" width="12" height="512" fill="url(#stitches)"/>
+ </g>
+ <g id="scuff" fill="#ffe4bf" opacity=".54">
+  <path d="M0 0l36 -8 -14 6 43 -3 -51 8z M78 -4l23 2 -18 2z M35 10l13 -3 -8 4z M8 15l7 -2 -3 3z"/>
+ </g>
+ <g id="locks">
+  <path fill="#80514a" opacity=".42" d="M0 0Q89 21 234 -16Q166 14 96 15L133 20Q43 19 0 0"/>
+  <path fill="#ffebca" opacity=".56" d="M7 -3Q103 -1 197 -30Q173 -17 153 -14L250 -27Q125 8 7 -3"/>
+  <path fill="#fff1cd" opacity=".75" d="M45 -9Q137 -14 167 -32Q119 -16 45 -9M169 6L236 -10Q196 4 169 6"/>
+ </g>
+ <g id="grain" fill="none" stroke-linecap="round">
+  <path d="M30 39q129 41 207 -3M185 208q59 22 121 -3M23 308q79 -31 107 -15M222 338q140 8 235 -18M273 472q86 -39 122 -26" stroke="#714947" opacity=".19" stroke-width="8"/>
+  <path d="M41 44q125 40 196 -3M154 216q47 13 124 3M20 315q72 -28 94 -18M261 343q93 3 140 -8M298 465l54 -13" stroke="#ffe0b1" opacity=".43" stroke-width="3"/>
+  <use xlink:href="#scuff" transform="translate(130 125) rotate(-28) scale(.56)"/>
+  <use xlink:href="#scuff" transform="translate(376 235) rotate(19) scale(.39)"/>
+ </g>
+</defs>
+<rect width="2048" height="2048" fill="#c8c8c8"/>
+<svg width="1024" height="512" id="face">
+ <rect width="1024" height="512" fill="url(#fur)"/>
+ <ellipse cx="516" cy="132" rx="143" ry="64" fill="url(#socket)" opacity=".36"/>
+ <path fill="#fff1d5" opacity=".58" d="M367 151Q443 198 574 158L511 178L550 173Q456 201 367 151"/>
+ <path fill="#fff1d2" opacity=".48" d="M338 119Q427 46 551 86L497 75L537 92Q460 65 338 119M581 92Q672 76 737 47L711 63Q783 44 828 17Q765 75 581 92"/>
+ <path fill="#996455" opacity=".32" d="M75 195Q196 214 310 156L266 183L405 133Q382 185 294 198L327 204Q213 236 75 195"/>
+ <path fill="#f6cc96" d="M62 161Q183 196 364 126L282 165L332 156Q181 213 62 161"/>
+ <path fill="#ffe4bd" opacity=".83" d="M77 242L173 241L104 229Q262 242 398 199L358 218L451 207Q292 276 77 242"/>
+ <path fill="#8b5b50" opacity=".45" d="M73 298Q241 352 411 261L336 310L384 297Q241 376 73 298"/>
+ <g transform="translate(515 264) scale(-1 1)">
+  <use xlink:href="#locks" transform="translate(43 1) scale(1.51 .76)"/>
+  <use xlink:href="#locks" transform="translate(112 27) scale(1.28 .75)"/>
+  <use xlink:href="#locks" transform="translate(87 99) rotate(-6) scale(1.31 .95)"/>
+ </g>
+ <use xlink:href="#locks" transform="translate(380 41) rotate(-12) scale(.67 .44)" opacity=".62"/>
+ <use xlink:href="#locks" transform="translate(408 52) rotate(-26) scale(.59 .38)"/>
+ <use xlink:href="#locks" transform="translate(524 68) rotate(-37) scale(.42 .56)"/>
+ <use xlink:href="#locks" transform="translate(260 102) rotate(-27) scale(.84 .44)" opacity=".53"/>
+ <path fill="#81504b" opacity=".37" d="M413 170Q455 214 552 192Q486 228 413 170M690 349Q791 366 876 340Q806 380 690 349"/>
+ <path fill="#ffe9cc" opacity=".52" d="M551 231Q643 287 850 237Q739 299 551 231"/>
+</svg>
+<svg x="1024" width="512" height="512" id="ear">
+ <ellipse fill="url(#socket)" cx="249" cy="255" rx="243" ry="296"/>
+ <path fill="#fee1c4" opacity=".7" d="M129 408Q162 202 124 118Q198 199 220 291L228 99Q307 265 282 360L361 150Q354 349 298 420L286 366L241 415L195 341Z"/>
+ <path fill="#ffe7c8" d="M95 306Q48 196 161 64Q75 193 95 306M383 314Q434 178 352 74Q456 158 383 314"/>
+</svg>
+<svg x="1536" width="512" height="512" id="iris-paint">
+ <rect width="512" height="512" fill="url(#iris)"/>
+ <path fill="#754748" opacity=".64" d="M0 0H512V206Q222 114 0 235Z"/>
+ <path fill="#fff2c5" opacity=".85" d="M51 329Q112 435 224 454L160 390L225 425L202 366L252 416L274 364L294 429L353 377L336 415L431 352Q277 554 51 329"/>
+</svg>
+<svg y="512" width="1024" height="512" id="brush">
+ <rect width="1024" height="512" fill="url(#fur)"/>
+ <path fill="#9d5e4c" opacity=".48" d="M0 96Q249 298 690 106L564 185L714 160Q310 336 0 96M94 362Q416 390 718 271Q574 387 94 362"/>
+ <path fill="#fff0d6" opacity=".6" d="M58 126Q308 196 628 34L548 103L710 51Q379 226 58 126M448 269Q612 279 850 140L763 222L919 175Q757 325 448 269"/>
+ <use xlink:href="#locks" transform="translate(122 75) rotate(-7) scale(1.65 1.12)"/>
+ <use xlink:href="#locks" transform="translate(276 162) rotate(-14) scale(1.73 1.45)"/>
+ <use xlink:href="#locks" transform="translate(56 261) rotate(-1) scale(2.12 1.28)"/>
+ <use xlink:href="#locks" transform="translate(338 264) rotate(-7) scale(1.85 1.93)"/>
+ <use xlink:href="#locks" transform="translate(207 359) rotate(-5) scale(1.76 1.45)"/>
+ <use xlink:href="#locks" transform="translate(309 436) rotate(-10) scale(1.63 1.39)"/>
+ <use xlink:href="#locks" transform="translate(545 387) rotate(-9) scale(1.46 1.05)"/>
+ <use xlink:href="#locks" transform="translate(724 147) rotate(-6) scale(1.12 1.32)"/>
+</svg>
+<svg x="1024" y="512" width="512" height="512" id="neck">
+ <use xlink:href="#locks" transform="translate(152 58) rotate(79) scale(1.23 1.31)"/>
+ <use xlink:href="#locks" transform="translate(232 144) rotate(88) scale(1.24 1.5)"/>
+ <use xlink:href="#locks" transform="translate(374 56) rotate(109) scale(1.46 1.3)"/>
+</svg>
+<svg x="1536" y="512" width="512" height="512" id="brass">
+ <rect width="512" height="512" fill="url(#metal)"/>
+ <path d="M0 72Q313 121 512 57M0 454Q253 392 512 465" fill="none" stroke="#ffeccb" stroke-width="14" opacity=".58"/>
+ <use xlink:href="#grain"/><use xlink:href="#scuff" transform="translate(220 90)"/>
+</svg>
+<svg y="1024" width="1024" height="512" id="scarf">
+ <rect width="1024" height="512" fill="#bcabb1"/>
+ <path fill="#865b69" d="M0 10Q250 71 500 13T1024 41V0H0ZM0 141Q337 196 708 120L588 151Q894 104 1024 160Q736 147 581 193T0 141M0 263Q164 322 456 292L299 324Q152 324 0 263M0 384Q231 471 677 345Q428 478 0 384"/>
+ <path fill="#f2c7bd" d="M0 78Q175 132 468 55L364 93L565 38Q400 138 0 78M0 212Q338 261 719 167Q409 291 0 212M0 336Q238 407 616 251Q346 431 0 336M0 449Q251 540 657 402Q369 566 0 449"/>
+ <path fill="#f9ddc9" opacity=".62" d="M41 114Q194 136 356 105Q158 145 41 114M131 236Q280 258 511 215Q342 274 131 236M30 351L155 370L84 358Z"/>
+</svg>
+<svg x="1024" y="1024" width="512" height="512" id="pauldron">
+ <rect width="512" height="512" fill="url(#silk)"/>
+ <path fill="#f7d7bf" opacity=".65" d="M48 346Q51 133 264 68Q116 128 92 221L109 165Q64 243 48 346M0 423Q298 355 512 417L269 400Z"/>
+ <use xlink:href="#grain"/><use xlink:href="#scuff" transform="translate(42 326) rotate(-17)"/>
+</svg>
+<svg x="1536" y="1024" width="512" height="512" id="satchel">
+ <rect width="512" height="512" fill="url(#hide)"/>
+ <rect x="39" y="34" width="434" height="430" rx="42" fill="none" stroke="#764845" stroke-width="22"/>
+ <rect x="39" y="34" width="434" height="430" rx="42" fill="none" stroke="#ffcf88" stroke-width="6" stroke-dasharray="18 9"/>
+ <use xlink:href="#grain"/><use xlink:href="#scuff" transform="translate(82 427)"/>
+</svg>
+<svg y="1536" width="512" height="512" id="arms">
+ <rect width="512" height="512" fill="url(#hide)"/>
+ <use xlink:href="#grain"/><use xlink:href="#welt" x="193"/>
+ <path fill="#ffe4bf" opacity=".5" d="M340 145Q363 261 305 420Q338 266 340 145M252 30L286 174L270 46Z"/>
+</svg>
+<svg x="512" y="1536" width="512" height="512" id="doublet">
+ <rect width="512" height="512" fill="url(#hide)"/>
+ <path fill="#7e5551" d="M0 96L136 195L267 169L377 182L512 74V0H0ZM0 387L196 345L90 388L512 365V512H0Z" opacity=".65"/>
+ <use xlink:href="#welt" transform="translate(128 0) rotate(-6)"/>
+ <use xlink:href="#welt" transform="translate(384 0) rotate(6)"/>
+ <use xlink:href="#grain"/>
+</svg>
+<svg x="1024" y="1536" width="512" height="512" id="boots">
+ <rect width="512" height="512" fill="url(#hide)"/>
+ <path d="M0 296Q120 245 258 273T512 296M0 362Q250 341 512 362" fill="none" stroke="#724b43" stroke-width="16"/>
+ <path d="M0 296Q120 245 258 273T512 296M0 362Q250 341 512 362" fill="none" stroke="#ffd89e" stroke-width="4" stroke-dasharray="11 6"/>
+ <use xlink:href="#grain"/><use xlink:href="#scuff" transform="translate(18 328)"/>
+</svg>
+<svg x="1536" y="1536" width="512" height="512" id="cape">
+ <rect width="512" height="512" fill="url(#silk)"/>
+ <path fill="#945467" opacity=".46" d="M0 86Q161 152 512 12L421 82Q240 165 0 86M0 240Q130 318 510 206L340 296Q97 331 0 240M97 474Q185 278 161 40Q220 180 97 474"/>
+ <path fill="#f9cabb" opacity=".6" d="M334 456Q251 211 351 12Q283 212 334 456"/>
+</svg>
+</svg>
