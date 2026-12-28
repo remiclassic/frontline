@@ -1,0 +1,1 @@
+export{r as observeMatch}from"./MotionMonitor-48mTpMvN.js";
